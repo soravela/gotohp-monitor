@@ -1,0 +1,79 @@
+name: CI & Release
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache-dependency-path: backend-go/go.sum
+      - name: Go vet, format, unit tests & race detector
+        working-directory: backend-go
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -count=1 ./...
+          go test -race ./internal/alerts ./internal/catalog ./internal/monitor ./internal/transfer ./cmd/server
+      - name: Shell syntax & Python compile check
+        run: |
+          bash -n scripts/init.sh
+          python3 -m py_compile backend-go/scripts/gpmc_sync.py
+
+  docker:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare gotohp-cli binary
+        env:
+          GOTOHP_CLI_URL: ${{ vars.GOTOHP_CLI_AMD64_URL }}
+        run: |
+          if [ -f vendor/gotohp-cli ]; then
+            chmod +x vendor/gotohp-cli
+          elif [ -n "${GOTOHP_CLI_URL}" ]; then
+            mkdir -p vendor
+            curl -fsSL "${GOTOHP_CLI_URL}" -o vendor/gotohp-cli
+            chmod +x vendor/gotohp-cli
+          else
+            echo "Error: vendor/gotohp-cli not found and vars.GOTOHP_CLI_AMD64_URL is unset." >&2
+            exit 1
+          fi
+          sha256sum -c vendor/gotohp-cli.sha256
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/gotohp-monitor
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend-go/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

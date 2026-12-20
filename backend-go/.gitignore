@@ -1,0 +1,9 @@
+# Go build artifacts
+/gotohp-v2-local
+/parity
+/bin/
+*.test
+
+# Local runtime data
+/.data/
+/work/

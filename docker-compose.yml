@@ -1,0 +1,18 @@
+# 本地源码开发用；正式部署请参考 deploy/compose.yaml
+services:
+  gotohp-monitor:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: backend-go/Dockerfile
+    image: gotohp-monitor:0.9
+    init: true
+    environment:
+      TZ: Asia/Shanghai
+      AUTH_ENABLED: "false"
+    volumes:
+      - ./media:/library/Sample:ro
+      - ./data:/data
+      - ./work:/work
+    ports:
+      - "8300:8300"

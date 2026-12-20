@@ -1,0 +1,24 @@
+# GotoHP Monitor v0.9 部署示例（适用于群晖 NAS 及标准 Linux Docker）
+# 若本地自行构建请将 image 改为 gotohp-monitor:0.9。
+services:
+  gotohp-monitor:
+    image: ghcr.io/soravela/gotohp-monitor:0.9
+    container_name: gotohp-monitor
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 20s
+    user: "1026:100"                  # 按宿主机权限调整 UID:GID（群晖首个管理员通常为 1026:100）
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      # 1. 要备份的照片目录（全部 :ro 只读挂载，支持任意多个）
+      - /path/to/Photos/Moments:/library/Moments:ro
+      - /path/to/Photos/MobileBackup:/library/MobileBackup:ro
+      # 2. 从 Google 相册下载回来的保存目录（唯一可写目录，同时只读挂入图库参与去重）
+      - /path/to/Photos/FromGoogle:/download_target:rw
+      - /path/to/Photos/FromGoogle:/library/FromGoogle:ro
+      # 3. 数据库、加密凭据与临时缓存
+      - ./data:/data
+      - ./work:/work
+    ports:
+      - "8300:8300"

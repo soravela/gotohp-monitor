@@ -1,0 +1,4 @@
+{
+  "password": "correct-horse",
+  "hash": "scrypt$16384$8$1$000102030405060708090a0b0c0d0e0f$9a78f8101c537304c239f736ed76cc0d14d85f6e7f0a4c799fd1ae5a78cc912d"
+}

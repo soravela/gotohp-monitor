@@ -1,0 +1,22 @@
+[
+  {
+    "plaintext": "",
+    "token": "",
+    "decrypted": ""
+  },
+  {
+    "plaintext": "hello",
+    "token": "enc:v1:cp5DTIMMDzUuzArGZM_4PWPnC2MaYfTFafOWwTBIrGxr6mwDNKB3SXUWAi9VsyqA1JBedPY=",
+    "decrypted": "hello"
+  },
+  {
+    "plaintext": "中文密码 🔐",
+    "token": "enc:v1:3kl9JgsKsCZ0fNAOj4CZTYwurJ86qc9QlTfKXMeHaEMw1oMi4szLqAAd4WYVmRv6_KkilWbFzxKNdfyzqiw8ml0=",
+    "decrypted": "中文密码 🔐"
+  },
+  {
+    "plaintext": "special:!@#$%^&*()_+-=[]{}|;':\",./<>?",
+    "token": "enc:v1:sp0AGuknrya6wCS3vFE24_fw8ZvItfhYOggkJ1sGOvCT5636Z033eVKItPHv8xd78afIDdoWLG_8cYruSE-A-ny4PIxr0XZiuAnpD9a6yQgZUl44Rw==",
+    "decrypted": "special:!@#$%^&*()_+-=[]{}|;':\",./<>?"
+  }
+]

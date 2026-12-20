@@ -1,0 +1,2393 @@
+<!doctype html>
+<html lang=zh-CN>
+<head>
+<meta charset=utf-8>
+<meta name=viewport content='width=device-width, initial-scale=1, viewport-fit=cover'>
+<meta name=color-scheme content='light dark'>
+<title>GotoHP Monitor</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Cdefs%3E%3CclipPath%20id=%22c%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20rx=%2216%22/%3E%3C/clipPath%3E%3Cfilter%20id=%22b%22%3E%3CfeGaussianBlur%20stdDeviation=%224.5%22/%3E%3C/filter%3E%3C/defs%3E%3Cg%20clip-path=%22url(%23c)%22%3E%3Cg%20filter=%22url(%23b)%22%3E%3Cpath%20d=%22M32,32L9.3,72.0A46,46%200%200,1%20-0.8,64.2Z%22%20fill=%22%23ff5034%22/%3E%3Cpath%20d=%22M32,32L-0.2,64.8A46,46%200%200,1%20-8.0,54.7Z%22%20fill=%22%23ff6728%22/%3E%3Cpath%20d=%22M32,32L-7.6,55.3A46,46%200%200,1%20-12.5,43.5Z%22%20fill=%22%23ff7d1c%22/%3E%3Cpath%20d=%22M32,32L-12.3,44.3A46,46%200%200,1%20-14.0,31.6Z%22%20fill=%22%23ff9410%22/%3E%3Cpath%20d=%22M32,32L-14.0,32.4A46,46%200%200,1%20-12.3,19.7Z%22%20fill=%22%23ffa60a%22/%3E%3Cpath%20d=%22M32,32L-12.5,20.5A46,46%200%200,1%20-7.6,8.7Z%22%20fill=%22%23ffb40a%22/%3E%3Cpath%20d=%22M32,32L-8.0,9.3A46,46%200%200,1%20-0.2,-0.8Z%22%20fill=%22%23ffc10a%22/%3E%3Cpath%20d=%22M32,32L-0.8,-0.2A46,46%200%200,1%209.3,-8.0Z%22%20fill=%22%23ffcf0a%22/%3E%3Cpath%20d=%22M32,32L8.7,-7.6A46,46%200%200,1%2020.5,-12.5Z%22%20fill=%22%23e5d514%22/%3E%3Cpath%20d=%22M32,32L19.7,-12.3A46,46%200%200,1%2032.4,-14.0Z%22%20fill=%22%23b1d427%22/%3E%3Cpath%20d=%22M32,32L31.6,-14.0A46,46%200%200,1%2044.3,-12.3Z%22%20fill=%22%237ed33b%22/%3E%3Cpath%20d=%22M32,32L43.5,-12.5A46,46%200%200,1%2055.3,-7.6Z%22%20fill=%22%234ad24e%22/%3E%3Cpath%20d=%22M32,32L54.7,-8.0A46,46%200%200,1%2064.8,-0.2Z%22%20fill=%22%232bc76d%22/%3E%3Cpath%20d=%22M32,32L64.2,-0.8A46,46%200%200,1%2072.0,9.3Z%22%20fill=%22%2322b497%22/%3E%3Cpath%20d=%22M32,32L71.6,8.7A46,46%200%200,1%2076.5,20.5Z%22%20fill=%22%2318a1c0%22/%3E%3Cpath%20d=%22M32,32L76.3,19.7A46,46%200%200,1%2078.0,32.4Z%22%20fill=%22%230f8eea%22/%3E%3Cpath%20d=%22M32,32L78.0,31.6A46,46%200%200,1%2076.3,44.3Z%22%20fill=%22%23217ffd%22/%3E%3Cpath%20d=%22M32,32L76.5,43.5A46,46%200%200,1%2071.6,55.3Z%22%20fill=%22%234e74fa%22/%3E%3Cpath%20d=%22M32,32L72.0,54.7A46,46%200%200,1%2064.2,64.8Z%22%20fill=%22%237b6af7%22/%3E%3Cpath%20d=%22M32,32L64.8,64.2A46,46%200%200,1%2054.7,72.0Z%22%20fill=%22%23a85ff4%22/%3E%3Cpath%20d=%22M32,32L55.3,71.6A46,46%200%200,1%2043.5,76.5Z%22%20fill=%22%23c757db%22/%3E%3Cpath%20d=%22M32,32L44.3,76.3A46,46%200%200,1%2031.6,78.0Z%22%20fill=%22%23d752ad%22/%3E%3Cpath%20d=%22M32,32L32.4,78.0A46,46%200%200,1%2019.7,76.3Z%22%20fill=%22%23e74d7f%22/%3E%3Cpath%20d=%22M32,32L20.5,76.5A46,46%200%200,1%208.7,71.6Z%22%20fill=%22%23f74851%22/%3E%3C/g%3E%3Crect%20x=%221%22%20y=%221%22%20width=%2262%22%20height=%2262%22%20rx=%2215%22%20fill=%22none%22%20stroke=%22rgba(255,255,255,0.5)%22%20stroke-width=%222%22/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{--font:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','PingFang SC','Helvetica Neue',system-ui,sans-serif;
+--wall:radial-gradient(1200px 800px at 8% -10%,#cfe0ff 0%,transparent 60%),radial-gradient(900px 700px at 110% 5%,#ffdcee 0%,transparent 55%),radial-gradient(1000px 900px at 50% 125%,#d6f5e8 0%,transparent 60%),#eef1f6;
+--glass:rgba(255,255,255,.6);--glass-strong:rgba(255,255,255,.82);--pop:rgba(255,255,255,.96);--sidebar:rgba(248,249,252,.5);--stroke:rgba(255,255,255,.75);--hair:rgba(0,0,0,.09);
+--text:#1d1d1f;--text2:#6e6e73;--text3:#aeaeb2;--accent:#0a84ff;
+--green:#34c759;--orange:#ff9f0a;--red:#ff3b30;--purple:#af52de;--gray:#8e8e93;
+--green-t:#1f8f3a;--blue-t:#0066cc;--orange-t:#c25e00;--red-t:#d70015;--purple-t:#8944ab;
+--fill:rgba(120,120,128,.12);--fill2:rgba(120,120,128,.22);
+--shadow:0 .5px 1px rgba(0,0,0,.05),0 10px 34px rgba(0,0,0,.08);--r:22px;--ctl-w:280px;--glass-flat:rgba(255,255,255,.88);--sidebar-flat:rgba(248,249,252,.92)}
+:root{color-scheme:light dark}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+:root[data-theme="dark"]{
+--wall:radial-gradient(1200px 800px at 8% -10%,#1a2947 0%,transparent 60%),radial-gradient(900px 700px at 110% 5%,#3a1c33 0%,transparent 55%),radial-gradient(1000px 900px at 50% 125%,#0f2f29 0%,transparent 60%),#101113;
+--glass:rgba(44,44,50,.52);--glass-strong:rgba(58,58,64,.8);--pop:rgba(40,40,46,.96);--sidebar:rgba(32,32,36,.48);--stroke:rgba(255,255,255,.1);--hair:rgba(255,255,255,.09);
+--text:#f5f5f7;--text2:#a1a1a6;--text3:#636366;--green:#30d158;--red:#ff453a;--purple:#bf5af2;
+--green-t:#32d74b;--blue-t:#409cff;--orange-t:#ffb340;--red-t:#ff6961;--purple-t:#da8fff;
+--fill:rgba(120,120,128,.24);--fill2:rgba(120,120,128,.36);--shadow:0 .5px 1px rgba(0,0,0,.3),0 12px 40px rgba(0,0,0,.4);--glass-flat:rgba(36,36,42,.92);--sidebar-flat:rgba(28,28,32,.94)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+--wall:radial-gradient(1200px 800px at 8% -10%,#1a2947 0%,transparent 60%),radial-gradient(900px 700px at 110% 5%,#3a1c33 0%,transparent 55%),radial-gradient(1000px 900px at 50% 125%,#0f2f29 0%,transparent 60%),#101113;
+--glass:rgba(44,44,50,.52);--glass-strong:rgba(58,58,64,.8);--pop:rgba(40,40,46,.96);--sidebar:rgba(32,32,36,.48);--stroke:rgba(255,255,255,.1);--hair:rgba(255,255,255,.09);
+--text:#f5f5f7;--text2:#a1a1a6;--text3:#636366;--green:#30d158;--red:#ff453a;--purple:#bf5af2;
+--green-t:#32d74b;--blue-t:#409cff;--orange-t:#ffb340;--red-t:#ff6961;--purple-t:#da8fff;
+--fill:rgba(120,120,128,.24);--fill2:rgba(120,120,128,.36);--shadow:0 .5px 1px rgba(0,0,0,.3),0 12px 40px rgba(0,0,0,.4);--glass-flat:rgba(36,36,42,.92);--sidebar-flat:rgba(28,28,32,.94)}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font-family:var(--font);font-size:13px;line-height:1.4;color:var(--text);background:#eef1f6;-webkit-font-smoothing:antialiased}
+:root[data-theme="dark"] body{background:#101113}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{background:#101113}}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--wall);transform:translateZ(0);pointer-events:none}
+a{color:var(--accent);text-decoration:none;cursor:pointer}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);border:1px solid var(--stroke);box-shadow:var(--shadow)}
+.app{display:flex;height:100vh;padding:10px;gap:10px}
+.sidebar{width:216px;flex:none;border-radius:var(--r);background:var(--sidebar);-webkit-backdrop-filter:blur(44px) saturate(190%);backdrop-filter:blur(44px) saturate(190%);border:1px solid var(--stroke);box-shadow:var(--shadow);display:flex;flex-direction:column;padding:14px 10px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}.brand b{font-size:13px;line-height:1.25;display:block}.brand small{color:var(--text2);font-size:11px}
+.logo{width:30px;height:30px;border-radius:9px;flex:none;background:conic-gradient(from 210deg,#ff453a,#ff9f0a,#ffd60a,#30d158,#0a84ff,#bf5af2,#ff453a);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),0 2px 6px rgba(0,0,0,.15)}
+.nav a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;color:var(--text);font-weight:500;margin-bottom:2px}
+.nav a.on{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(10,132,255,.35)}
+.nav svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.side-foot{margin-top:auto;padding:10px 12px;border-radius:14px;background:var(--fill);font-size:12px;display:flex;flex-direction:column;gap:6px}
+.seg.auth-lang button{padding:3px 10px;min-height:22px;font-size:11.5px;border-radius:8px;color:var(--text2);transition:background .15s,color .15s}
+.seg.auth-lang button.on{background:var(--accent);color:#fff;box-shadow:0 1px 4px rgba(10,132,255,.35)}
+.auth-lang{align-self:center;margin-top:4px}
+.acct{display:flex;gap:8px;align-items:center;min-width:0}.acct .t{font-weight:600;font-size:12px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-row{display:flex;align-items:center;gap:6px;min-width:0}
+.side-row>.note:first-child{flex:none;color:var(--text2)}
+.side-row .pill{flex:none}
+.side-row .side-val{margin-left:auto;flex:none;padding:0 6px;border-radius:6px;background:var(--fill2);color:var(--text2);font-size:11px;line-height:18px;white-space:nowrap;font-variant-numeric:tabular-nums}
+main{flex:1;overflow:auto;border-radius:var(--r)}
+.page{max-width:1120px;margin:0 auto;padding:16px 20px 60px}.narrow{max-width:760px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 0 18px;flex-wrap:wrap}
+h1{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:0}.sub{color:var(--text2);margin-top:4px}
+.card{background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);border:1px solid var(--stroke);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px;font-weight:650;letter-spacing:-.01em}
+.card h2 .note{font-weight:400}
+.grid{display:grid;gap:14px;margin-bottom:14px}.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start}.g2>.card{margin-bottom:0}
+.hero{position:relative;z-index:2;display:flex;align-items:center;gap:30px}.hero-grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px}
+.hero-info{position:absolute;top:12px;right:14px;z-index:5}
+.hero-info-btn{width:22px;height:22px;border-radius:50%;border:0;padding:0;background:var(--fill);color:var(--text2);font:inherit;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,color .15s}
+.hero-info:focus-within .hero-info-btn{background:var(--fill2);color:var(--text)}
+.hero-tip{position:absolute;top:calc(100% + 8px);right:0;width:368px;max-width:min(368px,calc(100vw - 48px));padding:13px 15px;border-radius:14px;background:var(--pop);-webkit-backdrop-filter:blur(28px) saturate(160%);backdrop-filter:blur(28px) saturate(160%);border:1px solid var(--stroke);box-shadow:var(--shadow);font-size:12px;line-height:1.55;color:var(--text2);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .15s,transform .15s,visibility .15s;pointer-events:none;z-index:35;text-align:left}
+.hero-info:focus-within .hero-tip{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto}
+.hero-tip h3{margin:0 0 8px;font-size:12.5px;font-weight:650;color:var(--text)}
+.hero-tip ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.hero-tip li{display:flex;flex-direction:column;gap:1px}
+.hero-tip li b{font-size:12px;font-weight:600;color:var(--text)}
+#ov-mounts{max-height:360px;overflow-y:auto}
+.mount-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.mount-head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:16px}
+.stat .n{font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.stat .l{color:var(--text2);font-size:12px}.stat .s{color:var(--text3);font-size:11px;margin-top:1px}
+.n.green{color:var(--green-t)}.n.blue{color:var(--blue-t)}.n.red{color:var(--red-t)}.n.purple{color:var(--purple-t)}
+.ring{position:relative;width:148px;height:148px;flex:none}.ring svg{width:100%;height:100%}.ring circle{fill:none;stroke-width:12}.ring .track{stroke:var(--fill)}.ring .val{stroke:var(--green);stroke-linecap:round;transition:stroke-dasharray .6s}
+.ring-label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.ring-label b{font-size:28px;letter-spacing:-.03em}.ring-label span{color:var(--text2);font-size:11px}
+.btn{appearance:none;border:0;font:inherit;font-weight:500;padding:6px 14px;border-radius:999px;background:var(--glass-strong);color:var(--text);box-shadow:0 0 0 .5px var(--hair),0 1px 2px rgba(0,0,0,.08);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;min-height:30px}
+.btn:active{transform:scale(.97)}.btn.primary{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(10,132,255,.35)}
+.btn.danger{color:var(--red-t)}.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:none}.btn.primary:disabled{box-shadow:none}.btn.small{padding:4px 12px;font-size:12px;min-height:26px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.toolbar input[type=search]{flex:1;min-width:160px;max-width:320px}
+.seg{display:inline-flex;background:var(--fill);border-radius:10px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:5px 12px;border-radius:8px;font:inherit;font-weight:500;color:var(--text);cursor:pointer;min-height:28px}
+.seg button.on{background:var(--glass-strong);box-shadow:0 1px 3px rgba(0,0,0,.16),0 0 0 .5px var(--hair)}
+.switch{position:relative;width:40px;height:24px;flex:none;appearance:none;-webkit-appearance:none;border:0;padding:0;background:var(--fill2);border-radius:12px;cursor:pointer;transition:background .2s;margin:0}
+.switch::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+.switch.on{background:var(--green)}.switch.on::after{left:18px}.switch:disabled{opacity:.4;cursor:not-allowed}
+.switch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tick{width:22px;height:22px;border-radius:6px;border:1.5px solid var(--text3);background:transparent;flex:none;cursor:pointer;position:relative;padding:0;vertical-align:middle}
+.tick.on,.tick.partial{background:var(--accent);border-color:var(--accent)}
+.tick.on::after{content:'';position:absolute;left:5.5px;top:1.5px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tick.partial::after{content:'';position:absolute;left:3.5px;top:7.5px;width:10px;height:2px;background:#fff;border-radius:1px}.tick:disabled{opacity:.3;cursor:not-allowed}
+.list .row{display:flex;align-items:center;gap:12px;padding:10px 2px;border-top:.5px solid var(--hair)}.list .row:first-child{border-top:0}
+.row.self{background:var(--fill);border-radius:12px;padding:10px;border-top:0}.row.self+.row{border-top:0}
+.grow{flex:1;min-width:0}.folder{display:inline-flex;align-items:center;gap:7px;color:var(--text);min-width:0}.folder b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi{width:18px;height:18px;fill:#5ac8fa;flex:none}.meta{color:var(--text2);font-size:12px;margin-top:2px}
+.cov{display:flex;align-items:center;gap:8px;width:170px;flex:none}.cov .bar{flex:1}.cov span{width:44px;text-align:right;color:var(--text2);font-variant-numeric:tabular-nums;font-size:12px}
+.go{width:22px;display:flex;justify-content:center;flex:none}.chev{width:16px;height:16px;fill:none;stroke:var(--text3);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;display:flex}.bar i{display:block;height:100%;transition:width .15s linear}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--text2);font-size:12px;margin-top:12px}.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.crumbs{margin-bottom:6px;color:var(--text3)}.empty{color:var(--text2);text-align:center;padding:26px 0}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--fill);color:var(--text2);border:0;font-family:inherit;white-space:nowrap}
+.pill.green{background:rgba(52,199,89,.16);color:var(--green-t)}.pill.blue{background:rgba(10,132,255,.14);color:var(--blue-t)}.pill.orange{background:rgba(255,159,10,.16);color:var(--orange-t)}
+.pill.red{background:rgba(255,59,48,.14);color:var(--red-t)}.pill.purple{background:rgba(175,82,222,.15);color:var(--purple-t)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--gray);flex:none}.dot.green{background:var(--green)}.dot.blue{background:var(--accent)}.dot.orange{background:var(--orange)}.dot.red{background:var(--red)}
+.status .row .val{color:var(--text2);text-align:right;max-width:62%;word-break:break-word}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:7px 8px;text-align:left;border-top:.5px solid var(--hair);vertical-align:top}th{color:var(--text2);font-weight:500;font-size:12px;border-top:0}
+.r{text-align:right!important}.fname{word-break:break-all}.note{color:var(--text2);font-size:12px}.err{color:var(--red-t)}.mono{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:12px}
+.pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px;color:var(--text2);font-size:12px}
+.stepper{display:inline-flex;align-items:center;background:var(--fill);border-radius:9px}.stepper button{border:0;background:transparent;font:inherit;font-size:16px;width:30px;height:28px;cursor:pointer;color:var(--text)}.stepper span{min-width:24px;text-align:center;font-weight:600}
+.form .item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 0;border-top:.5px solid var(--hair)}.form h2+.item,.form>.item:first-child{border-top:0}.form .item.end{justify-content:flex-end}
+.lab{min-width:0}.t{font-weight:500}.d{color:var(--text2);font-size:12px;margin-top:2px;line-height:1.45}.ctl{display:flex;gap:8px;align-items:center;flex:none}
+.ctl-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.res{font-size:12px;color:var(--text2);text-align:right;max-width:440px;line-height:1.5;word-break:break-word;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}.res:empty{display:none}.res.ok{color:var(--green-t)}.res.bad{color:var(--red-t)}
+.state-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.acct-acts{display:flex;gap:8px;align-items:center;flex:none}
+.thumb{width:30px;height:30px;border-radius:7px;object-fit:cover;background:var(--fill);flex:none;cursor:pointer}
+.fcell{display:flex;align-items:center;gap:10px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.22);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal-card{max-width:720px;width:100%;max-height:85vh;overflow:auto;border-radius:var(--r);background:var(--glass-strong);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);border:1px solid var(--stroke);box-shadow:var(--shadow);padding:20px 22px}
+.modal-card.img-card{max-width:90vw;width:auto;text-align:center}
+.modal-card img.preview{max-width:80vw;max-height:72vh;border-radius:12px;display:block;margin:0 auto 10px}
+input[type=text],input[type=password],input[type=number],input[type=search],input[type=date],input[type=time],select,textarea{font:inherit;color:var(--text);background:var(--fill);border:1px solid transparent;border-radius:9px;padding:6px 10px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(10,132,255,.25)}
+input:disabled,select:disabled,textarea:disabled{opacity:.55;color:var(--text2);background:rgba(120,120,128,.08);border-color:var(--hair);cursor:not-allowed;-webkit-text-fill-color:var(--text2);box-shadow:none}
+input:disabled::placeholder,textarea:disabled::placeholder{color:var(--text3)}
+#syno-fields[data-locked="1"] .item:not(.syno-foot) .lab{opacity:.75}
+.syno-lock-note{display:inline-flex;align-items:center;gap:8px;color:var(--text2);font-size:12px}
+.syno-lock-note svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:6px}
+.card-head h2{margin:0;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.syno-chip{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;font-size:12px;line-height:1.2;background:var(--fill);border:1px solid var(--hair);color:var(--text2);max-width:280px;flex:none}
+.syno-chip .dot{width:6px;height:6px}
+.syno-chip.on{background:rgba(52,199,89,.12);border-color:rgba(52,199,89,.26);color:var(--green-t)}
+.syno-chip-st{font-weight:600;white-space:nowrap}
+.syno-chip-sep{width:1px;height:10px;background:currentColor;opacity:.28;flex:none}
+.syno-chip-u{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctl input[type=text],.ctl input[type=password]{width:auto}
+.form .ctl-wrap>input[type=text],.form .ctl-wrap>input[type=password],.form .ctl-wrap>input[type=number],.form .ctl-wrap>select,.form .ctl-wrap>.ctl{width:var(--ctl-w);max-width:100%}
+.form .ctl-wrap>.ctl input[type=text],.form .ctl-wrap>.ctl input[type=password],.form .ctl-wrap>.ctl input[type=number],.form .ctl-wrap>.ctl input[type=date],.form .ctl-wrap>.ctl input[type=time]{flex:1;min-width:0;width:auto}
+.form .ctl-wrap>.ctl .btn,.form .ctl-wrap>.ctl .note{flex:none}
+.range-hint{font-size:11.5px;color:var(--orange-t);text-align:right;max-width:var(--ctl-w)}
+.refresh-act{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.refresh-btn{gap:7px;padding-left:14px}
+.refresh-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.refresh-btn:disabled svg{opacity:.6}
+.refresh-act.busy .refresh-btn svg{animation:spin 1s linear infinite}
+.refresh-sub{font-size:11px;color:var(--text3);text-align:right;max-width:220px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.refresh-act.busy .refresh-sub{color:var(--accent)}
+.pipe{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.pipe-step{padding:10px 12px;border-radius:14px;background:var(--fill);display:flex;flex-direction:column;gap:4px;min-width:0}
+.pipe-compact{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.login-box{padding:14px 0 4px;border-top:.5px solid var(--hair);display:flex;flex-direction:column;gap:12px;margin-top:8px}.login-box .tools{justify-content:flex-end}
+.guide{background:var(--fill);border:1px solid var(--hair);border-radius:14px;padding:14px 16px;font-size:12px;line-height:1.6;color:var(--text2)}
+.guide-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}.guide-head b{font-size:13px;color:var(--text)}
+.steps{display:flex;flex-direction:column;gap:8px}.step{display:flex;align-items:flex-start;gap:9px}.step-n{width:18px;height:18px;border-radius:50%;background:rgba(10,132,255,.16);color:var(--blue-t);font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
+.guide code{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:11.5px;background:var(--fill2);padding:1px 5px;border-radius:5px;color:var(--text)}
+.cred-bar{display:flex;align-items:center;gap:8px;margin-top:2px;flex-wrap:wrap}
+.cred-input{flex:1;min-width:240px;display:flex;align-items:center;gap:6px;background:var(--fill);border:1px solid var(--hair);border-radius:11px;padding:4px 6px 4px 12px;transition:border-color .15s,box-shadow .15s}
+.cred-input:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(10,132,255,.22)}
+.cred-input input{flex:1;min-width:0;border:0;background:transparent;padding:5px 0;font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:12.5px;box-shadow:none}
+.cred-input input:focus{border:0;box-shadow:none}
+.hint{color:var(--text2);font-size:12px;margin-top:10px}.hint.inline{margin-top:0}.hint.warn{color:var(--orange-t)}
+.tips{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}.tips:empty{display:none;margin:0}.tip{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:14px}
+.tip.prog-tip{flex-direction:column;align-items:stretch;gap:8px}.tip-row{display:flex;align-items:center;gap:10px}.tip-row .grow{flex:1;min-width:0}
+.run-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.big{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.25}.big+.note{margin-top:6px}
+.task-block{padding:12px 0;border-top:.5px solid var(--hair)}.task-block:first-of-type{border-top:0;padding-top:0}.task-block:last-child{padding-bottom:0}
+.progress{height:8px;border-radius:4px;background:var(--fill);overflow:hidden;margin:14px 0 8px}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#64d2ff);border-radius:4px;transition:width .12s linear}
+/* Two staggered bars slide across in opposite phases, which reads as a steady
+   stream. A single bar easing in and out looked like repeated jumps. */
+@keyframes indet-a{0%{left:-35%;right:100%}60%,100%{left:100%;right:-90%}}
+@keyframes indet-b{0%{left:-100%;right:100%}60%,100%{left:100%;right:-35%}}
+.progress.indet{position:relative;overflow:hidden}
+.progress.indet i{position:absolute;top:0;bottom:0;width:auto!important;left:0;right:0;transition:none;animation:indet-a 1.4s cubic-bezier(.4,0,.2,1) infinite}
+.progress.indet i::after{content:'';position:absolute;top:0;bottom:0;left:0;right:0;background:inherit;opacity:.55;animation:indet-b 1.4s cubic-bezier(.4,0,.2,1) infinite}
+.inflight{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px 16px;margin-top:12px;font-size:12px;color:var(--text2)}
+.inflight-item{display:flex;flex-direction:column;gap:4px;min-width:0}
+.inflight-item.empty-slot{opacity:.35}
+.inflight-top{display:flex;justify-content:space-between;gap:8px;min-width:0}
+.inflight-top span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.inflight-top em{font-style:normal;flex-shrink:0}
+.mini-prog{height:4px;border-radius:2px;background:var(--fill);overflow:hidden}
+.mini-prog i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#64d2ff);border-radius:2px;transition:width .12s linear}
+.win-picker{flex-wrap:wrap}
+.logs .log{display:grid;grid-template-columns:116px 44px 64px 1fr;gap:10px;align-items:baseline;padding:7px 4px;border-top:.5px solid var(--hair);cursor:pointer}.logs .log:first-child{border-top:0}
+.log .ts{color:var(--text2);font-size:12px}.log .src{color:var(--text2);font-size:12px}.log .msg{word-break:break-word}
+.log .data{display:none;grid-column:2 / -1;margin:4px 0 0;padding:8px 10px;background:var(--fill);border-radius:8px;white-space:pre-wrap;word-break:break-all}.log.open .data{display:block}
+.log.error .msg,.log.critical .msg{color:var(--red-t)}.log.warning .msg{color:var(--orange-t)}.log.debug .msg{color:var(--text2)}
+.inline{display:inline-flex;align-items:center;gap:8px;color:var(--text2)}.loading{color:var(--text2);padding:60px;text-align:center}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;pointer-events:none;padding:10px 18px;border-radius:999px;font-weight:500;transition:.25s;z-index:70;max-width:80vw;background:var(--glass-strong);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);border:1px solid var(--stroke);box-shadow:var(--shadow)}
+.toast.show{opacity:1;transform:translate(-50%,0)}.toast.bad{color:var(--red-t)}
+.auth{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.12);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);z-index:50}
+.auth-card{width:320px;padding:28px;border-radius:28px;background:var(--glass-strong);border:1px solid var(--stroke);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;text-align:center}
+.auth-card .logo{width:56px;height:56px;border-radius:16px;margin:0 auto 6px}.auth-card h2{margin:0;font-size:18px}.auth-card .btn{justify-content:center}
+.jumpbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.jumpbar a{padding:5px 12px;border-radius:999px;background:var(--fill);color:var(--text2);font-size:12px;font-weight:500;cursor:pointer}
+@media (hover:hover) and (pointer:fine){
+ .nav a:hover{background:var(--fill)}
+ .seg.auth-lang button:hover{color:var(--text)}
+ .btn:hover{filter:brightness(.97)}
+ a.folder:hover b{color:var(--accent)}
+ .jumpbar a:hover{background:var(--glass-strong);color:var(--text)}
+ .hero-info-btn:hover{background:var(--fill2);color:var(--text)}
+ .hero-info:hover .hero-tip{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto}
+}
+.hidden{display:none!important}
+[hidden]{display:none!important}
+/* ---- Responsive adaptation (P0-P5) ---- */
+html,body{max-width:100%}
+body.modal-open{overflow:hidden}
+button,a,input,select,textarea,.tick,.switch{touch-action:manipulation}
+.nav a,.tabbar a{-webkit-tap-highlight-color:transparent;cursor:pointer}
+.app{height:100vh;height:100dvh;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+main{min-width:0}
+.tabbar,.mob-foot{display:none}
+button{font-family:inherit}
+.sub,.d,.note,.hint,.res,.meta{overflow-wrap:anywhere}
+@media (min-width:1400px){.page{max-width:1200px;padding:20px 28px 64px}.card{padding:18px 20px}.hero{gap:36px}}
+@media (hover:none),(max-width:1024px){
+ .sidebar{background:var(--sidebar-flat);-webkit-backdrop-filter:none;backdrop-filter:none}
+ .card,.glass,.mob-foot{background:var(--glass-flat);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (max-width:1024px){
+ .app{flex-direction:row;height:100vh;height:100dvh;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:8px}
+ .sidebar{width:76px;height:100%;flex:none;flex-direction:column;padding:12px 6px;align-items:center;gap:10px;overflow-y:auto;overflow-x:hidden}
+ .brand{padding:0;justify-content:center}
+ .brand>div:last-child{display:none}
+ .nav{display:flex;flex-direction:column;gap:4px;width:100%;margin:0}
+ .nav a{flex-direction:column;justify-content:center;gap:3px;padding:8px 2px;margin:0;border-radius:12px;font-size:11px;text-align:center;min-height:52px}
+ .nav a span{font-size:10px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ .nav svg{width:19px;height:19px}
+ .side-foot{display:flex;margin-top:auto;width:100%;padding:7px 3px;gap:5px;align-items:center;font-size:11px;background:var(--fill)}
+ .side-foot .acct{justify-content:center;width:100%}
+ .side-foot .acct .t{display:none}
+ .side-foot .side-row{justify-content:center;width:100%}
+ .side-foot .side-row>.note:first-child{display:none}
+ .side-foot .side-val{display:none}
+ .side-foot .pill{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ main{border-radius:18px;overflow:auto;-webkit-overflow-scrolling:touch}
+ .page{padding:14px 14px calc(42px + env(safe-area-inset-bottom));max-width:none}
+ .card{padding:14px;border-radius:18px}
+ .grid.g2{grid-template-columns:1fr}
+ td,th{padding:6px 5px}
+ .toolbar{gap:8px}
+ .toolbar>.seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+ .toolbar>.seg::-webkit-scrollbar{display:none}
+ .toolbar>.seg button{flex:none}
+}
+@media (max-width:820px){
+ .head{flex-direction:column;align-items:stretch;gap:10px}
+ .head>:last-child{width:100%}
+ .refresh-act{align-items:stretch}
+ .refresh-btn{width:100%}
+ .refresh-sub{text-align:left;max-width:none}
+ .logs .log{grid-template-columns:auto auto 1fr}
+ .log .ts{grid-column:1 / -1}
+ .form .item{flex-wrap:wrap}
+ .run-top{flex-direction:column;align-items:stretch;gap:10px}
+ .run-top>.tools{width:100%;flex-wrap:wrap;gap:8px}
+ .run-top>.tools>.btn{flex:1 1 auto;min-height:42px}
+ .card-head{align-items:flex-start}
+ .page{padding:12px 12px calc(48px + env(safe-area-inset-bottom))}
+ .btn{padding:9px 15px;min-height:40px}
+ .btn.small{padding:7px 12px;min-height:34px;font-size:12.5px}
+ .seg button{padding:8px 13px;min-height:36px}
+ .stepper button{width:40px;height:40px}
+ .tick{width:28px;height:28px}
+ .thumb{width:38px;height:38px}
+ .cov{width:110px}
+ .jumpbar{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;margin:0 0 12px;padding-bottom:2px}
+ .jumpbar::-webkit-scrollbar{display:none}
+ .jumpbar a{flex:none;padding:7px 12px;min-height:36px;display:inline-flex;align-items:center}
+}
+@media (max-width:640px){
+ :root{--ctl-w:100%}
+ .app{flex-direction:column;height:auto;min-height:100dvh;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));gap:8px}
+ .sidebar{display:none}
+ .mob-foot{display:flex;flex-direction:column;gap:8px;margin:0 4px calc(76px + env(safe-area-inset-bottom));padding:12px 14px;border-radius:16px;background:var(--glass);border:1px solid var(--stroke);box-shadow:var(--shadow);font-size:12px;color:var(--text2)}
+ .mob-foot-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+ .mob-brand{display:flex;align-items:center;gap:7px;min-width:0;color:var(--text)}
+ .mob-brand .logo{width:20px;height:20px;border-radius:6px}
+ .mob-brand b{font-size:12.5px;white-space:nowrap}
+ .mob-brand small{color:var(--text2);font-size:11px;white-space:nowrap}
+ .mob-acct{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--text2)}
+ .mob-acct .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-weight:500}
+ .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--sidebar-flat);-webkit-backdrop-filter:none;backdrop-filter:none;border-top:1px solid var(--stroke);box-shadow:0 -4px 20px rgba(0,0,0,.06);padding:4px max(6px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));justify-content:space-around;gap:2px}
+ .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;padding:4px 2px;border-radius:12px;color:var(--text2);font-size:11px;font-weight:500;line-height:1.05;touch-action:manipulation}
+ .tabbar a.on{color:var(--accent);background:rgba(10,132,255,.12)}
+ .tabbar svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+ main{flex:1 0 auto;overflow:visible;border-radius:18px;margin-bottom:0}
+ .page{padding:12px 12px 16px}
+ .head{margin:2px 0 12px;gap:8px}
+ h1{font-size:22px}
+ .sub{font-size:12px}
+ .card{padding:13px;border-radius:18px;margin-bottom:12px}
+ .card h2{font-size:14px;line-height:1.3}
+ .grid.g2{gap:12px;margin-bottom:12px}
+ .hero{gap:16px}
+ .hero-grid{grid-template-columns:repeat(2,1fr);gap:12px 10px}
+ .stat .n{font-size:21px}
+ .ring{width:124px;height:124px}
+ .ring-label b{font-size:23px}
+ .hero-info{top:4px;right:4px}
+ .hero-info-btn{width:30px;height:30px;font-size:13px;position:relative}
+ .hero-info-btn::before{content:'';position:absolute;inset:-7px}
+ .hero-tip{width:min(330px,calc(100vw - 48px));right:-4px}
+ .hero-tip li span{font-size:11.5px}
+ .toolbar{flex-direction:column;align-items:stretch;gap:8px}
+ .toolbar>.seg{width:100%;max-width:100%;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none;border-radius:12px}
+ .toolbar>.seg::-webkit-scrollbar{display:none}
+ .toolbar>.seg button{flex:none;padding:9px 13px;min-height:40px}
+ .toolbar input[type=search],.toolbar select,.toolbar input[type=text]{width:100%;min-width:0;max-width:none;min-height:42px}
+ .run-top{align-items:stretch;gap:10px}
+ .run-top>.tools{width:100%;gap:8px}
+ .run-top>.tools>.btn{flex:1 1 auto;min-height:44px;padding-left:12px;padding-right:12px}
+ .card .run-top>.tools>.seg{flex:1 1 100%;width:100%;overflow-x:auto;flex-wrap:nowrap}
+ .card .run-top>.tools>select,.card .run-top>.tools>input[type=search]{flex:1 1 140px;width:auto!important;min-width:0;min-height:42px}
+ .btn{padding:11px 16px;min-height:44px;font-size:14px}
+ .btn.small{padding:8px 12px;min-height:40px;font-size:13px}
+ .seg button{min-height:40px;padding:9px 12px}
+ .switch{width:48px;height:28px;border-radius:14px}
+ .switch::after{width:24px;height:24px}
+ .switch.on::after{left:22px}
+ .switch::before{content:'';position:absolute;inset:-8px;border-radius:18px}
+ .tick{width:30px;height:30px;position:relative}
+ .tick::before{content:'';position:absolute;inset:-7px}
+ .thumb{width:44px;height:44px}
+ .stepper button{width:44px;height:44px}
+ input[type=text],input[type=password],input[type=number],input[type=search],input[type=date],input[type=time],select,textarea{font-size:16px;min-height:42px}
+ .form .item{flex-direction:column;align-items:stretch;gap:10px;padding:12px 0}
+ .form .ctl-wrap{align-items:stretch;width:100%;flex:none}
+ .form .ctl-wrap>input,.form .ctl-wrap>select,.form .ctl-wrap>.ctl,.form .ctl-wrap>.cred-bar{width:100%;max-width:none}
+ .ctl{flex-wrap:wrap;width:100%}
+ .ctl>input[type=text],.ctl>input[type=number],.ctl>input[type=date],.ctl>input[type=time],.ctl>input[type=password],.ctl>select{flex:1 1 120px;min-width:0}
+ .ctl>.note{flex:none}
+ .ctl-wrap>.tools{justify-content:flex-start;width:100%}
+ .form .item.end{align-items:stretch}
+ .res{text-align:left;justify-content:flex-start;max-width:none}
+ .range-hint{text-align:left;max-width:none}
+ .refresh-act{align-items:stretch}
+ .refresh-btn{width:100%}
+ .refresh-sub{text-align:left;max-width:none}
+ .pipe{grid-template-columns:1fr}
+ .pipe-compact{align-items:flex-start}
+ .tips{gap:8px}
+ .tip{padding:10px 12px;align-items:flex-start}
+ .tip-row{flex-wrap:wrap;gap:8px}
+ .tip-row .grow{flex:1 1 140px}
+ .inflight{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px 10px}
+ .status .row{flex-direction:column;align-items:flex-start;gap:2px}
+ .status .row .val{max-width:none;text-align:left}
+ .cov{width:100%}
+ .mount-head{width:100%}
+ .crumbs{overflow-wrap:anywhere;line-height:1.6}
+ .jumpbar a{min-height:40px;padding:8px 13px}
+ .card-head{align-items:flex-start;flex-direction:column}
+ .syno-chip{max-width:100%;flex-wrap:wrap}
+ .guide{padding:12px;font-size:12px}
+ .cred-bar{align-items:stretch}
+ .cred-input{min-width:0;width:100%;flex:1 1 100%}
+ .cred-bar>.btn{flex:1 1 auto;min-height:42px}
+ .logs .log{grid-template-columns:auto 1fr;gap:5px 8px;padding:9px 4px}
+ .logs .log .ts{grid-column:1/-1;font-size:11px}
+ .logs .log .src{display:none}
+ .logs .log .msg{grid-column:1/-1;font-size:13px;line-height:1.45}
+ .log .data{grid-column:1/-1;margin-top:4px;font-size:11.5px}
+ .pager{flex-wrap:wrap;gap:8px;font-size:12px}
+ .pager .btn{flex:1 1 90px;min-height:42px}
+ .toast{left:50%;bottom:calc(76px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px);width:max-content;border-radius:16px;padding:10px 16px;text-align:center;white-space:normal;line-height:1.4}
+ .modal{align-items:center;justify-content:center;padding:16px}
+ .modal-card{width:min(460px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:82dvh;border-radius:20px;padding:18px 16px}
+ .modal-card.img-card{align-self:center;width:auto;max-width:94vw;border-radius:18px;padding:14px}
+ .modal-card img.preview{max-width:86vw;max-height:64dvh}
+ .modal-card .tools{flex-wrap:wrap}
+ .modal-card .tools .btn{flex:1 1 auto;min-height:44px}
+ .auth{padding:16px}
+ .auth-card{width:min(340px,calc(100vw - 32px));padding:24px 20px}
+ .tree .row{display:grid;grid-template-columns:30px minmax(0,1fr) 22px;align-items:center;gap:4px 8px;padding:10px 4px}
+ .tree .row>.tick{grid-column:1;grid-row:1}
+ .tree .row>.grow{grid-column:2;grid-row:1;min-width:0}
+ .tree .row>.go{grid-column:3;grid-row:1}
+ .tree .row>.cov{grid-column:2/-1;grid-row:2;width:100%}
+ .tree .folder{max-width:100%;overflow:hidden}
+ .empty{padding:20px 0}
+}
+@media (max-width:640px){
+ table{display:block;width:100%;border-collapse:separate}
+ table thead{display:none}
+ table tbody{display:block}
+ table tr{display:block;background:var(--fill);border:1px solid var(--hair);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+ table tr:last-child{margin-bottom:0}
+ table td{display:block;position:relative;padding:3px 0 3px 64px;border:0;text-align:left!important;word-break:break-word;overflow-wrap:anywhere}
+ table td::before{content:attr(data-label);position:absolute;left:0;top:3px;width:56px;color:var(--text2);font-size:11px;line-height:1.5}
+ table td:not([data-label])::before,table td[data-label=""]::before{display:none}
+ table td:not([data-label]){padding-left:0}
+ table td.fname{padding:0 0 7px;margin-bottom:5px;border-bottom:.5px solid var(--hair);font-weight:600;font-size:13px}
+ table td.r{text-align:left!important}
+ table td.mono{font-size:12px}
+ table td .btn{margin:3px 4px 2px 0;min-height:38px}
+ table td.tools{display:flex;flex-wrap:wrap;justify-content:flex-start!important;gap:8px;padding:8px 0 0;margin-top:6px;border-top:.5px solid var(--hair)}
+ table td.tools::before{display:none}
+ table td.tools .btn{flex:1 1 auto;min-height:40px;margin:0}
+ table td:empty{display:none}
+}
+@media (max-width:900px) and (orientation:landscape) and (max-height:500px){
+ .app{flex-direction:row;height:100dvh;min-height:0;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));gap:6px}
+ .sidebar{display:flex;width:64px;height:100%;max-height:none;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;overflow-y:auto;overflow-x:hidden;align-self:auto;border-radius:16px}
+ .sidebar .brand{margin:0;padding:0;justify-content:center}
+ .sidebar .brand>div:last-child{display:none}
+ .sidebar .nav{display:flex;flex-direction:column;width:100%;gap:2px;margin:0}
+ .sidebar .nav a{flex-direction:column;padding:4px 2px;min-height:44px;font-size:9px;gap:2px;margin:0}
+ .sidebar .nav a span{display:block;font-size:9px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ .sidebar .nav svg{width:17px;height:17px}
+ .sidebar .side-foot{display:none}
+ .mob-foot{display:none}
+ .tabbar{display:none}
+ main{margin-bottom:0;overflow:auto;border-radius:16px}
+ .page{padding:8px 10px calc(20px + env(safe-area-inset-bottom));max-width:none}
+ .head{margin:0 0 10px;flex-direction:row;align-items:center}
+ .hero{gap:10px}
+ .ring{width:100px;height:100px}
+ .list .row{padding:8px 2px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}.refresh-act.busy .refresh-btn svg{animation:none!important}}
+</style>
+<script>(function(){try{var t=localStorage.getItem('gm_theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name=color-scheme]');if(m)m.content=t}}catch(_){}})();</script>
+</head>
+<body>
+<div class=app>
+<aside class=sidebar>
+<div class=brand><div class=logo></div><div><b>GotoHP Monitor</b><small id=ver></small></div></div>
+<nav class=nav aria-label="主导航">
+<a href="#overview" data-v="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2" /><rect x="14" y="3" width="7" height="5" rx="2" /><rect x="14" y="12" width="7" height="9" rx="2" /><rect x="3" y="16" width="7" height="5" rx="2" /></svg><span>概览</span></a>
+<a href="#upload" data-v="upload"><svg viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg><span>上传</span></a>
+<a href="#download" data-v="download"><svg viewBox="0 0 24 24"><path d="M6 17a4 4 0 0 1-.7-7.9A5.5 5.5 0 0 1 16 8.5a4.5 4.5 0 0 1-1.5 8.5H6z" /><path d="M12 9v7M9 13l3 3 3-3" /></svg><span>云端下载</span></a>
+<a href="#settings" data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></svg><span>设置</span></a>
+</nav>
+<div class=side-foot id=side-foot></div>
+</aside>
+<main id=main aria-label="页面内容"></main>
+<footer id=mob-foot class=mob-foot aria-label="应用状态">
+<div class=mob-foot-top><div class=mob-brand><div class=logo></div><b>GotoHP Monitor</b><small id=mob-ver></small></div></div>
+<div class=mob-acct id=mob-acct></div>
+</footer>
+<nav class=tabbar aria-label="主导航">
+<a href="#overview" data-v="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2" /><rect x="14" y="3" width="7" height="5" rx="2" /><rect x="14" y="12" width="7" height="9" rx="2" /><rect x="3" y="16" width="7" height="5" rx="2" /></svg><span>概览</span></a>
+<a href="#upload" data-v="upload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg><span>上传</span></a>
+<a href="#download" data-v="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17a4 4 0 0 1-.7-7.9A5.5 5.5 0 0 1 16 8.5a4.5 4.5 0 0 1-1.5 8.5H6z" /><path d="M12 9v7M9 13l3 3 3-3" /></svg><span>云端下载</span></a>
+<a href="#settings" data-v="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></svg><span>设置</span></a>
+</nav>
+</div>
+<div id=auth class='auth hidden'><div class=auth-card><div class=logo></div><h2>GotoHP Monitor</h2><div class=sub id=auth-sub></div>
+<input type=password id=auth-pw placeholder='访问密码' autocomplete=current-password><input type=password id=auth-pw2 class=hidden placeholder='再输入一次' autocomplete=new-password>
+<button class='btn primary' data-act=auth-submit>继续</button>
+<div class='seg auth-lang' data-no-i18n=1><button type=button data-act=set-lang data-lang=zh>中文</button><button type=button data-act=set-lang data-lang=en>EN</button></div></div></div>
+<div id=modal class='modal hidden'></div>
+<div id=toast class=toast></div>
+<script src="/i18n.js"></script>
+<script>
+const $=(s,el=document)=>(el||document).querySelector(s);
+const $$=(s,el=document)=>(el||document).querySelectorAll(s);
+const T=s=>window.GM_I18N?GM_I18N.tr(s):s;
+const I18N_LOCALE=()=>window.GM_I18N?GM_I18N.locale():'zh-CN';
+const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const enc=encodeURIComponent;
+const num=n=>Number(n||0).toLocaleString(I18N_LOCALE());
+function size(b){b=Number(b||0);const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=1024;i++}return (i?b.toFixed(1):b)+' '+u[i]}
+const pct=(a,b)=>b?Math.round(a/b*1000)/10:0;
+function when(t){if(!t)return '—';const d=new Date(t);if(isNaN(d))return t;return d.toLocaleString(I18N_LOCALE(),{hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}
+function dur(a,b){if(!a)return '';const s=Math.max(0,Math.round(((b?new Date(b):new Date())-new Date(a))/1000));return durSec(s)}
+function durSec(s){return window.GM_I18N?GM_I18N.formatDurSec(s):((s=Math.max(0,Math.round(Number(s||0))))<60?s+' 秒':s<=5400?Math.max(1,Math.round(s/60))+' 分钟':(s/3600).toFixed(1)+' 小时')}
+function syncLangUI(){
+ const lang=window.GM_I18N?GM_I18N.getLang():'zh';
+ document.documentElement.lang=lang==='en'?'en':'zh-CN';
+ $$('[data-act=set-lang]').forEach(b=>{
+  const bv=b.dataset.lang||b.dataset.v||'';
+  b.classList.toggle('on',bv===lang);
+ });
+ if(window.GM_I18N){
+  GM_I18N.applyI18n($('.sidebar'));
+  GM_I18N.applyI18n($('#mob-foot'));
+  GM_I18N.applyI18n($('.tabbar'));
+  GM_I18N.applyI18n($('#auth'));
+ }
+}
+function getTheme(){try{const t=localStorage.getItem('gm_theme');return (t==='light'||t==='dark')?t:'auto'}catch(_){return 'auto'}}
+function applyTheme(mode){
+ const v=(mode==='light'||mode==='dark')?mode:'auto';
+ try{if(v==='auto')localStorage.removeItem('gm_theme');else localStorage.setItem('gm_theme',v)}catch(_){}
+ if(v==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;
+ const m=document.querySelector('meta[name=color-scheme]');if(m)m.content=v==='auto'?'light dark':v;
+ $$('[data-act=set-theme]').forEach(b=>b.classList.toggle('on',(b.dataset.v||'auto')===v));
+}
+applyTheme(getTheme());
+syncLangUI();
+function seedPatch(el,html){if(!el)return;el._lastHtml=html;el._lastLang=window.GM_I18N?GM_I18N.getLang():'zh'}
+function patchHtml(el,html){
+ if(!el)return false;
+ const lang=window.GM_I18N?GM_I18N.getLang():'zh';
+ if(el._lastHtml===html&&el._lastLang===lang)return false;
+ // A pressed control must survive live re-renders: the overview bars are
+ // rebuilt every 100ms, which used to replace the cancel button between
+ // pointer-down and pointer-up and swallow the first click.
+ const pressed=el.querySelector(':active,[data-pressed="1"]');
+ if(pressed)return false;
+ // A focused text field must never lose its value: replacing the markup
+ // would drop what the user is typing.
+ const act=document.activeElement;
+ if(act&&act!==el&&el.contains(act)&&/^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName))return false;
+ el._lastHtml=html;el._lastLang=lang;el.innerHTML=html;
+ if(window.GM_I18N)GM_I18N.applyI18n(el);
+ return true;
+}
+function taskPct(run,proc,total){
+ const bt=Number((run&&run.bytes_total)||0),bd=Number((run&&run.bytes_done)||0);
+ if(bt>0&&bd>=0)return Math.min(100,Math.round(bd/bt*1000)/10);
+ return pct(proc,total);
+}
+function patchTaskSlots(infEl,list){
+ if(!infEl)return false;
+ const items=list||[],els=infEl.children;
+ if(els.length!==items.length)return false;
+ for(let i=0;i<items.length;i++){
+  const f=items[i],el=els[i];
+  const nameEl=el.querySelector('.inflight-name'),pctEl=el.querySelector('.inflight-pct'),bar=el.querySelector('.mini-prog > i');
+  if(!nameEl||!pctEl||!bar)return false;
+  if(f.empty){
+   if(!el.classList.contains('empty-slot'))el.classList.add('empty-slot');
+   const w=T('等待中…');
+   if(nameEl.textContent!==w)nameEl.textContent=w;
+   if(pctEl.textContent!=='')pctEl.textContent='';
+   if(bar.style.width!=='0%')bar.style.width='0%';
+  }else{
+   if(el.classList.contains('empty-slot'))el.classList.remove('empty-slot');
+   const nm=String(f.name||'');
+   if(nameEl.textContent!==nm)nameEl.textContent=nm;
+   const hasP=f.progress!=null&&!isNaN(Number(f.progress));
+   const p=hasP?Math.max(0,Math.min(100,Math.round(Number(f.progress)))):0;
+   const txt=hasP?(p+'%'):T(String(f.status||''));
+   if(pctEl.textContent!==txt)pctEl.textContent=txt;
+   const w=(hasP?p:0)+'%';
+   if(bar.style.width!==w)bar.style.width=w;
+  }
+ }
+ return true;
+}
+function patchTaskContainer(container,specs){
+ if(!container)return false;
+ const panels=container.children,lang=window.GM_I18N?GM_I18N.getLang():'zh';
+ if(panels.length!==specs.length||container._lastLang!==lang){
+  container._lastLang=lang;
+  return patchHtml(container,specs.map(renderTaskPanel).join(''));
+ }
+ for(let i=0;i<specs.length;i++){
+  if(panels[i].dataset.taskPanel!==specs[i].kind||panels[i].dataset.taskSig!==specs[i].sig){
+   container._lastLang=lang;
+   return patchHtml(container,specs.map(renderTaskPanel).join(''));
+  }
+ }
+ for(let i=0;i<specs.length;i++){
+  const sp=specs[i],p=panels[i];
+  const subEl=p.querySelector('[data-t-sub]');
+  if(subEl&&(subEl._lastRaw!==sp.subText||subEl._lastLang!==lang)){
+   subEl._lastRaw=sp.subText;subEl._lastLang=lang;subEl.innerHTML=sp.subText;
+   if(window.GM_I18N)GM_I18N.applyI18n(subEl);
+  }
+  const bar=p.querySelector('[data-t-bar]');
+  if(bar){const w=sp.barPct+'%';if(bar.style.width!==w)bar.style.width=w}
+  const cnt=p.querySelector('[data-t-counts]');
+  if(cnt&&(cnt._lastRaw!==sp.countsHtml||cnt._lastLang!==lang)){
+   cnt._lastRaw=sp.countsHtml;cnt._lastLang=lang;cnt.innerHTML=sp.countsHtml;
+   if(window.GM_I18N)GM_I18N.applyI18n(cnt);
+  }
+  const spEl=p.querySelector('[data-t-speed]');
+  if(spEl){
+   spEl.classList.toggle('hidden',!sp.spText);
+   const txt=T(sp.spText);
+   if(spEl.textContent!==txt)spEl.textContent=txt;
+  }
+  const infEl=p.querySelector('[data-t-inflight]');
+  if(infEl&&!patchTaskSlots(infEl,sp.inflight)){
+   return patchHtml(container,specs.map(renderTaskPanel).join(''));
+  }
+ }
+ container._lastHtml=null;
+ return true;
+}
+const THUMB_MAX=3;let _thumbQueue=[],_thumbActive=0,_thumbObs=null;
+function clearThumbQueue(){_thumbQueue=[];if(_thumbObs){_thumbObs.disconnect();_thumbObs=null}}
+function _pumpThumbs(){
+ while(_thumbActive<THUMB_MAX&&_thumbQueue.length){
+  const img=_thumbQueue.shift();
+  if(!img||!img.isConnected||!img.dataset.src)continue;
+  const url=img.dataset.src;img.removeAttribute('data-src');
+  _thumbActive++;
+  const done=()=>{_thumbActive=Math.max(0,_thumbActive-1);_pumpThumbs()};
+  img.addEventListener('load',done,{once:true});
+  img.addEventListener('error',done,{once:true});
+  img.src=url;
+ }
+}
+function observeThumbs(root){
+ if(!root)return;
+ const imgs=[...root.querySelectorAll('img.thumb[data-src]')];
+ if(!imgs.length)return;
+ if(!('IntersectionObserver' in window)){_thumbQueue.push(...imgs);_pumpThumbs();return}
+ if(!_thumbObs)_thumbObs=new IntersectionObserver(entries=>{
+  for(const en of entries){
+   if(!en.isIntersecting)continue;
+   const img=en.target;_thumbObs.unobserve(img);
+   if(img.dataset.src){_thumbQueue.push(img);_pumpThumbs()}
+  }
+ },{rootMargin:'120px'});
+ imgs.forEach(img=>_thumbObs.observe(img));
+}
+function etaMain(st,running,fallbackMsg){
+ if(!running)return '';
+ const eta=st&&st.eta_seconds;
+ if(eta!=null&&eta>=0)return '预计剩余 '+durSec(eta);
+ return fallbackMsg||'正在估算剩余时间…';
+}
+const pill=(t,c)=>`<span class='pill ${c||''}'>${esc(t)}</span>`;
+const empty=t=>`<div class=empty>${esc(t)}</div>`;
+const ICON={folder:`<svg class="fi" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>`,chev:`<svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>`,refresh:`<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 5v6h-6" /></svg>`};
+const STATE={google:['已在 Google','green'],queued:['待上传','blue'],excluded:['不上传',''],failed:['失败','red'],duplicate:['本地重复','purple'],skipped:['已跳过','orange'],ignored:['已忽略','']};
+const RUN={idle:'空闲',running:'上传中',paused:'已暂停',stopping:'正在中止',stopped:'已中止',completed:'已完成',completed_with_errors:'完成，有失败项',interrupted:'已中断'};
+const DLSTATE={idle:'空闲',running:'下载中',paused:'已暂停',stopping:'正在中止',stopped:'已中止',completed:'已完成',completed_with_errors:'完成，有失败项',interrupted:'已中断'};
+const DLCOUNTS={pending:['待下载','blue'],done:['已下载','green'],downloading:['下载中','blue'],probable_dup:['疑似重复','purple'],remote_duplicate:['本地已有','purple'],failed:['失败','red'],ignored:['已忽略','']};
+const LV={debug:['调试',''],info:['信息','blue'],warning:['警告','orange'],error:['错误','red'],critical:['严重','red']};
+const SRC={synofoto:'群晖索引',monitor:'同步',download:'下载',upload:'上传',gotohp:'gotohp',account:'账号',auth:'登录',alert:'告警',system:'系统'};
+const ACTIVE=['running','paused','stopping'];
+let toastTimer=0;
+function toast(msg,bad){const el=$('#toast');el.textContent=T(msg);el.className='toast show'+(bad?' bad':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.className='toast'},2800)}
+async function api(path,opt={}){
+ const init={method:opt.method||(opt.body!==undefined?'POST':'GET'),headers:{'Content-Type':'application/json'},credentials:'same-origin'};
+ if(opt.signal)init.signal=opt.signal;
+ if(opt.body!==undefined)init.body=JSON.stringify(opt.body);
+ const r=await fetch(path,init);
+ if(r.status===401&&!path.startsWith('/api/auth')){showAuth();throw new Error('需要登录')}
+ const text=await r.text();let data;try{data=JSON.parse(text)}catch(e){data=text}
+  if(!r.ok){const msg=(data&&data.detail)||('HTTP '+r.status);if(path==='/api/account/login'&&String(msg).includes('已登录'))throw new Error('请先退出当前账号');throw new Error(msg)}
+ return data;
+}
+async function act(fn,ok){try{const r=await fn();if(ok)toast(ok);return r===undefined||r===null?true:r}catch(e){toast(e.message,true);return null}}
+const put=body=>api('/api/settings',{method:'PUT',body});
+let authInfo={enabled:false},authMode='login';
+const lib={path:'',status:'',q:'',page:1};
+const up={path:''};
+let upInfo=null,dlInfo=null,sfInfo=null,libSyncing=false,libDownloadMount='FromGoogle',libDownloadExcluded=false;
+let SSE_STATE={live:null,snapshot:null,gphotosBusy:false,gphotosBusyUntil:0,gphotosSeenRun:false,indexCancelUntil:0,remoteCancelUntil:0,refreshBusy:false,refreshTimer:null};
+let SSE_SOURCE=null,SSE_CONNECTED=false,SSE_LAST_LIVE=null,SSE_LAST_AT=0;
+function maskProg(p,untilKey){
+ const raw=p||{};
+ const until=SSE_STATE[untilKey]||0;
+ if(!raw.running){
+  if(until&&Date.now()>until)SSE_STATE[untilKey]=0;
+  return raw;
+ }
+ if(Date.now()<until)return Object.assign({},raw,{running:false});
+ SSE_STATE[untilKey]=0;
+ return raw;
+}
+function applyLivePayload(lv){
+ if(!lv||typeof lv!=='object')return;
+ const sc=maskProg(lv.syno||{},'indexCancelUntil'),dlP=maskProg(lv.download_progress||{},'remoteCancelUntil'),u=lv.upload||{},dlRun=lv.download||{};
+ syncGphotosBusy(!!dlP.running);
+ if(SSE_STATE.refreshBusy&&!sc.running&&!dlP.running){
+  // Settled after a manual sync trigger.
+ }
+ if(curView==='overview'&&ovInfo&&$('#ov-bars')){
+  if(lv.readiness)ovInfo.readiness=lv.readiness;
+  if('auto_upload_in' in lv)ovInfo.auto_upload_in=lv.auto_upload_in;
+  if('auto_download_in' in lv)ovInfo.auto_download_in=lv.auto_download_in;
+  if(lv.auto_refresh)ovInfo.auto_refresh=lv.auto_refresh;
+  ovInfo.upload=u;
+  if(!ovInfo.download)ovInfo.download={};
+  ovInfo.download.status=dlRun;
+  const r=ovInfo.readiness||{};
+  const busy=!!(sc.running||dlP.running||r.scope_dirty||ACTIVE.includes(u.state)||ACTIVE.includes(dlRun.state));
+  if(SSE_STATE.refreshBusy&&(sc.running||dlP.running))clearTimeout(SSE_STATE.refreshTimer);
+  if(SSE_STATE.refreshBusy&&!sc.running&&!dlP.running&&ovWasBusy){SSE_STATE.refreshBusy=false;clearTimeout(SSE_STATE.refreshTimer)}
+  const configured=!!((ovInfo.mounts&&ovInfo.mounts.length)||(lv.readiness&&lv.readiness.has_mounts)),dlReady=!!(ovInfo.download&&ovInfo.download.provider);
+  patchHtml($('#ov-tools'),ovToolsHtml(sc,dlP,configured,dlReady));
+  patchHtml($('#ov-pipe'),ovPipeHtml(ovInfo,sfInfo,sc,dlP));
+  patchProgCards($('#ov-bars'),ovLiveBars(sc,dlP));
+  patchHtml($('#ov-hero'),ovHeroHtml(ovInfo,configured));
+  patchTaskContainer($('#ov-tasks'),ovTaskSpecs(ovInfo,u,dlRun));
+  patchHtml($('#ov-status'),ovStatusHtml(ovInfo,sfInfo,sc,u,dlRun));
+  if(busy)refreshOverviewStats(configured);
+  const finished=ovWasBusy&&!busy;
+  ovWasBusy=busy;
+  if(finished){viewOverview($('#main')).catch(()=>{})}
+ }else if(curView==='upload'&&upInfo&&$('#up-run')){
+  const was=upInfo.status?ACTIVE.includes(upInfo.status.state):false;
+  const wasSync=libSyncing;
+  upInfo.status=u;
+  if(lv.readiness)upInfo.readiness=lv.readiness;
+  if('auto_upload_in' in lv)upInfo.auto_upload_in=lv.auto_upload_in;
+  if('transfer_active' in lv)upInfo.transfer_active=lv.transfer_active;
+  if(u.run&&upInfo.runs&&upInfo.runs.length&&upInfo.runs[0].id===u.run.id)upInfo.runs[0]=u.run;
+  patchTaskContainer($('#up-run'),[upRunSpec(u)]);
+  if(upInfo.runs)patchHtml($('#up-runs'),runsTable(upInfo.runs,'up'));
+  applyTransferLocks(!!(lv.transfer_active||ACTIVE.includes(u.state)));
+  libSyncing=!!sc.running;
+  const sb=$('#lib-sync');
+  if(sb){const hasMounts=!!((upInfo&&upInfo.readiness&&upInfo.readiness.has_mounts)||(sfInfo&&(sfInfo.has_mounts||sfInfo.configured)));const synoCfg=!!(sfInfo&&sfInfo.configured);sb.disabled=libSyncing||!hasMounts;sb.textContent=T(libSyncing?'同步中…':(synoCfg?'同步群晖索引':'扫描本地图库'))}
+  const lc=$('#lib-cancel');if(lc)lc.classList.toggle('hidden',!libSyncing);
+  if((was&&!ACTIVE.includes(u.state))||(wasSync&&!libSyncing)){refreshUploadLib().catch(()=>{})}
+ }else if(curView==='download'&&dlInfo&&$('#dl-run-wrap')){
+  const wasBusy=!!((dlInfo.status&&ACTIVE.includes(dlInfo.status.state))||(dlInfo.summary&&dlInfo.summary.progress&&dlInfo.summary.progress.running));
+  if(dlInfo.summary)dlInfo.summary.progress=dlP;
+  dlInfo.status=dlRun;
+  if(lv.readiness)dlInfo.readiness=lv.readiness;
+  if('auto_download_in' in lv)dlInfo.auto_download_in=lv.auto_download_in;
+  if('transfer_active' in lv)dlInfo.transfer_active=lv.transfer_active;
+  if(dlRun.run&&dlInfo.runs&&dlInfo.runs.length&&dlInfo.runs[0].id===dlRun.run.id)dlInfo.runs[0]=dlRun.run;
+  patchHtml($('#dl-index-wrap'),dlIndex());
+  patchTaskContainer($('#dl-run-wrap'),[dlRunSpec(dlRun)]);
+  if(dlInfo.runs)patchHtml($('#dl-runs'),runsTable(dlInfo.runs,'dl'));
+  applyTransferLocks(isTransferLocked());
+  const nowBusy=!!(ACTIVE.includes(dlRun.state)||dlP.running);
+  if(wasBusy&&!nowBusy){tickDownload(true).then(()=>reloadDlItems()).catch(()=>{})}
+ }else if(curView==='settings'&&$('#sf-state')){
+  const b=$('#sf-sync'),sfRun=!!sc.running,wasSfRun=!!(sfInfo&&sfInfo.progress&&sfInfo.progress.running);
+  sfInfo=Object.assign({},sfInfo||{},{progress:sc});
+  patchHtml($('#sf-state'),sfState(sfInfo));
+  if(b){const hasMounts=!!(sfInfo&&(sfInfo.has_mounts||sfInfo.configured));b.disabled=sfRun||!hasMounts;b.textContent=T(sfRun?'同步中…':((sfInfo&&sfInfo.configured)?'立即同步群晖索引':'扫描本地图库'))}
+  const scBtn=$('#sf-cancel');if(scBtn)scBtn.classList.toggle('hidden',!sfRun);
+  const mp=$('#lib-mode-pill');
+  if(mp){const synoCfg=!!(sfInfo&&sfInfo.configured);mp.className='pill '+(synoCfg?'blue':'');mp.textContent=T(synoCfg?'群晖 API 增强':'纯本地目录扫描')}
+  syncSynoLockUI(!!(sfRun||lv.transfer_active));
+  if(wasSfRun&&!sfRun)tickSettings();
+  const gp=$('#gphotos-sync'),gpRun=!!dlP.running;
+  if(gp){const active=gpRun||SSE_STATE.gphotosBusy;gp.disabled=!window.__acctLoggedIn||active;gp.textContent=T(active?(dlP.items?`同步中（${num(dlP.items)} 项）…`:'同步中…'):'立即同步 Google 相册索引')}
+ }
+}
+function syncGphotosBusy(gpRun){
+ if(gpRun){SSE_STATE.gphotosSeenRun=true;SSE_STATE.gphotosBusy=true;}
+ else if(SSE_STATE.gphotosSeenRun||Date.now()>(SSE_STATE.gphotosBusyUntil||0)){SSE_STATE.gphotosBusy=false;SSE_STATE.gphotosSeenRun=false;}
+ return SSE_STATE.gphotosBusy;
+}
+function startLiveSSE(){
+ try{
+  if(SSE_SOURCE)return SSE_SOURCE;
+  const es=new EventSource('/api/events');
+  SSE_SOURCE=es;
+  es.onopen=()=>{if(!SSE_CONNECTED){SSE_CONNECTED=true;startTimers()}};
+  es.addEventListener('live',e=>{
+   if(!SSE_CONNECTED){SSE_CONNECTED=true;startTimers()}
+   SSE_LAST_AT=Date.now();
+   try{const lv=JSON.parse(e.data);SSE_LAST_LIVE=lv;applyLivePayload(lv)}catch(_){}
+  });
+  es.addEventListener('progress',e=>{try{const d=JSON.parse(e.data);SSE_STATE.live=d}catch(_){};
+   const l=SSE_STATE.live||{};
+   if(SSE_STATE.refreshBusy&&(l.kind==='index'||l.kind==='remote')&&l.running===false){SSE_STATE.refreshBusy=false;clearTimeout(SSE_STATE.refreshTimer);const w=document.querySelector('.refresh-act');if(w)w.classList.remove('busy')}
+  });
+  es.addEventListener('snapshot',e=>{try{SSE_STATE.snapshot=JSON.parse(e.data)}catch(_){};if(curView==='overview'&&!SSE_LAST_LIVE)refreshLiveViews()});
+  es.onerror=()=>{if(SSE_CONNECTED){SSE_CONNECTED=false;startTimers()}};
+ }catch(_){}
+}
+function stopLiveSSE(){
+ if(SSE_SOURCE){try{SSE_SOURCE.close()}catch(_){}SSE_SOURCE=null}
+ SSE_CONNECTED=false;
+}
+let liveRefreshTimer=null;
+function refreshLiveViews(){
+ clearTimeout(liveRefreshTimer);
+ liveRefreshTimer=setTimeout(()=>{
+  if(SSE_CONNECTED&&SSE_LAST_LIVE){applyLivePayload(SSE_LAST_LIVE);return}
+  if(curView==='overview')tickOverview();else if(curView==='upload')tickUpload();else if(curView==='download')tickDownload();
+ },80);
+}
+function liveProgress(){return SSE_STATE.live&&SSE_STATE.live.running!==undefined?SSE_STATE.live:null}
+const lg={level:'',source:'',q:'',run:0,page:1,size:20,total:0,pages:1,max_rows:500,rows:[],open:new Set()};
+
+function bar(st){if(!st||!st.files)return `<div class=bar></div>`;const w=k=>(st[k]/st.files*100).toFixed(2);return `<div class=bar><i style='width:${w('google')}%;background:var(--green)'></i><i style='width:${w('queued')}%;background:var(--accent)'></i><i style='width:${w('failed')}%;background:var(--red)'></i><i style='width:${w('duplicate')}%;background:var(--purple)'></i></div>`}
+const legend=()=>`<div class=legend><span><i style='background:var(--green)'></i>已在 Google</span><span><i style='background:var(--accent)'></i>待上传</span><span><i style='background:var(--red)'></i>失败</span><span><i style='background:var(--purple)'></i>本地重复</span><span><i style='background:var(--fill2)'></i>不上传</span></div>`;
+function ring(v){const c=2*Math.PI*52;return `<div class=ring><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="track" /><circle cx="60" cy="60" r="52" class="val" stroke-dasharray="${(c*v/100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 60 60)" /></svg><div class=ring-label><b>${v}%</b><span>已在 Google</span></div></div>`}
+const stat=(n,l,s,c)=>`<div class=stat><div class='n ${c||''}'>${n}</div><div class=l>${l}</div>${s?`<div class=s>${s}</div>`:''}</div>`;
+const seg=(items,cur,a)=>`<div class=seg>${items.map(([v,l])=>`<button class='${v===cur?'on':''}' data-act=${a} data-v='${v}'>${l}</button>`).join('')}</div>`;
+function crumbs(path,a){const parts=path?path.split('/'):[];return `<div class=crumbs><a data-act=${a} data-path=''>整个图库</a>${parts.map((p,i)=>` › <a data-act=${a} data-path='${esc(parts.slice(0,i+1).join('/'))}'>${esc(p)}</a>`).join('')}</div>`}
+function treeRow(n,self){
+ const st=n.stats||{},drill=!self&&n.has_children,name=self?(n.path?`「${esc(n.name)}」`:'整个图库'):esc(n.name),state=n.upload;
+ const meta=`${num(st.files)} 个文件 · ${size(st.size)} · ${num(st.queued)} 待上传 · ${num(st.google)} 已在 Google`;
+ return `<div class='row ${self?'self':''}'>
+ <button class='tick ${state}' data-act=scope data-path='${esc(n.path)}' data-on=${state==='on'?0:1} title='${state==='on'?'取消上传':'选择上传'}'></button>
+ <div class=grow>${drill?`<a class=folder data-act=lib-go data-path='${esc(n.path)}'>`:`<span class=folder>`}${self?'':ICON.folder}<b>${name}</b>${drill?'</a>':'</span>'}<div class=meta>${meta}</div></div>
+ <div class=cov>${bar(st)}<span>${pct(st.google,st.files)}%</span></div>
+ ${drill?`<a class=go data-act=lib-go data-path='${esc(n.path)}'>${ICON.chev}</a>`:'<span class=go></span>'}</div>`;
+}
+const srow=(label,value,color)=>`<div class=row><span class='dot ${color||''}'></span><div class=grow>${label}</div><div class=val>${value}</div></div>`;
+
+// ---------------------------------------------------------------- 概览
+let ovInfo=null,ovWasBusy=false;
+const SYNO_PHASES={login:'登录群晖',folders:'读取目录',items:'同步文件',albums:'同步相册',live:'配对 Live Photo',dedupe:'比对重复',sha1:'计算哈希',reconcile:'双向核对'};
+const DL_PHASES={loading:'读取索引来源',reading:'正在拉取云端索引',writing:'写入数据库并对账',fetch:'正在拉取云端索引',write:'写入数据库并对账',reconcile:'双向核对'};
+const PROVIDER_LABELS={'gpmc-builtin':'Google 相册直连','go-json-index':'本地索引文件','gpmc':'外部 gpmc'};
+function providerLabel(p){return PROVIDER_LABELS[p]||p||'Google Photos'}
+function ovToolsHtml(sc,dlP,hasLocal,dlReady){
+ const busy=!!(sc.running||dlP.running||SSE_STATE.refreshBusy);
+ const label=busy?'正在刷新…':'刷新索引'; // single action, no dropdown
+ const canMain=hasLocal||dlReady;
+ const dis=(busy||!canMain)?'disabled':'';
+ const tip=(!canMain&&!busy)?"title='请先挂载图库目录或登录 Google 账号'":(busy?"title='正在刷新，稍候…'":"title='重新扫描本地图库与 Google 云端，并重新核对上传与下载清单'");
+ const sub=busy?'正在扫描并核对…':(canMain?'扫描本地图库与云端并重新核对清单':'请先挂载图库目录或登录 Google');
+ return `<div class='refresh-act${busy?' busy':''}'><button class='btn primary refresh-btn' data-act=pipe-sync data-scope=both ${dis} ${tip}>${ICON.refresh}${label}</button><span class='refresh-sub'>${esc(sub)}</span></div>`;
+}
+function ovPipeHtml(d,sf,sc,dlP){
+ const r=(d&&d.readiness)||{};
+ const t=(d&&d.library&&d.library.total)||{},dlCounts=(d&&d.download&&d.download.counts)||{};
+ const busy=!!(sc.running||dlP.running||r.scope_dirty);
+ const synoTs=sc.finished_at||(sf&&sf.last_sync)||'',remTs=(dlP&&dlP.finished_at)||(d&&d.download&&d.download.last_sync)||'';
+ const lastTs=(synoTs&&remTs)?(new Date(synoTs)>new Date(remTs)?synoTs:remTs):(synoTs||remTs);
+ if(r.upload_ready&&r.download_ready&&!busy){
+  return `<div class='card pipe-compact'><div class=inline><span class='dot green'></span><b>已核对完成</b><span class=note>待上传 ${num(t.units)} 项 · 待下载 ${num(dlCounts.pending)} 项</span></div><span class=note>${lastTs?`上次核对 ${when(lastTs)}`:'本地与云端已核对'}</span></div>`;
+ }
+ const synoCfg=!!(sf&&sf.configured),hasMounts=!!((d&&d.mounts&&d.mounts.length)||r.has_mounts||synoCfg);
+ const s1Title=synoCfg?'① 群晖图库':'① 本地图库';
+ const s1=sc.running?pill((SYNO_PHASES[sc.phase]||'刷新中'),'blue'):r.syno_synced?pill('已索引','green'):hasMounts?pill('待扫描','orange'):pill('未挂载','');
+ const s1d=sc.running?(sc.phase==='reconcile'?(sc.folders_total>0?`双向核对中（${sc.folders_done}/${sc.folders_total}）`:'双向核对中…'):etaMain(sc,true,(sc.phase==='items'||sc.phase==='sha1')?'正在估算剩余时间…':((SYNO_PHASES[sc.phase]||'刷新')+'中…'))):r.syno_synced?`${num(t.files||sf?.assets||0)} 个文件${synoCfg?'':' · 仅本地扫描'}`:(hasMounts?'点击右上角刷新索引':'请挂载 /library 目录');
+ const signedIn=!!(d&&d.download&&d.download.account_signed_in);
+ const s2=dlP.running?pill('拉取中','blue'):r.remote_synced?pill('已同步','green'):signedIn?pill('待刷新','orange'):pill('未登录','');
+ const s2d=dlP.running?etaMain(dlP,true,''):r.remote_synced?`${num(Object.values(dlCounts).reduce((a,b)=>a+Number(b||0),0))} 项云端`:signedIn?`已登录，尚未同步云端索引 · <a href='#settings'>去设置</a>`:`未登录 Google 账号 · <a href='#settings'>去设置</a>`;
+ const s3=r.reconciled?pill('已核对','green'):(r.syno_running||r.remote_running||r.scope_dirty)?pill('正在补算索引','blue'):(r.unhashed_in_scope>0||r.unhashed_download_candidates>0)?pill('索引未完成','orange'):pill('待核对','orange');
+ const s3d=r.reconciled?`待上传 ${num(t.units)} 项 · 待下载 ${num(dlCounts.pending)} 项`:esc(r.upload_reason||r.download_reason||'等待前两步完成');
+ return `<div class='card pipe'>
+  <div class=pipe-step><div class=inline><b>${s1Title}</b>${s1}</div><div class=note>${s1d}</div></div>
+  <div class=pipe-step><div class=inline><b>② Google 云端</b>${s2}</div><div class=note>${s2d}</div></div>
+  <div class=pipe-step><div class=inline><b>③ 待传 / 待下清单</b>${s3}</div><div class=note>${s3d}</div></div>
+ </div>`;
+}
+// ovProgCard renders a progress card as a stable shell. Only the text slot and
+// the bar width are updated in place afterwards: re-creating the node every
+// 100ms restarted the indeterminate animation, which looked like stuttering.
+function ovProgCard(title,etaStr,subStr,pctVal,indet,cancelAct){
+ const w=indet?35:Math.max(2,Math.min(100,pctVal));
+ return `<div class='tip glass prog-tip' data-prog-key="${esc(title)}"><div class=tip-row><span class='dot blue'></span><div class=grow data-prog-head>${esc(etaStr||'正在估算剩余时间…')}</div>${indet?'':`<span class=note data-prog-pct>${Math.round(pctVal)}%</span>`}${cancelAct?`<button class='btn small' data-act=${cancelAct}>取消</button>`:''}</div><div class='progress ${indet?'indet':''}' style='margin:0;height:6px' data-prog-bar><i style='width:${w}%'></i></div><div class=note data-prog-sub>${esc(subStr)}</div></div>`;
+}
+// patchProgCards updates existing cards in place and only rebuilds the list
+// when the set of cards itself changes.
+function patchProgCards(el,html){
+ if(!el)return false;
+ const cards=[...el.querySelectorAll('[data-prog-key]')];
+ const fresh=document.createElement('div');fresh.innerHTML=html;
+ const next=[...fresh.querySelectorAll('[data-prog-key]')];
+ if(cards.length!==next.length||cards.some((c,i)=>c.dataset.progKey!==next[i].dataset.progKey)){
+  return patchHtml(el,html);
+ }
+ const lang=window.GM_I18N?GM_I18N.getLang():'zh';
+ next.forEach((n,i)=>{
+  const c=cards[i];
+  const setText=(sel,val)=>{
+   const a=c.querySelector(sel),b=n.querySelector(sel);
+   if(!a||!b)return;
+   if(a._lastRaw!==val||a._lastLang!==lang){a._lastRaw=val;a._lastLang=lang;a.innerHTML=b.innerHTML;if(window.GM_I18N)GM_I18N.applyI18n(a)}
+  };
+  setText('[data-prog-head]',n.querySelector('[data-prog-head]').textContent);
+  setText('[data-prog-sub]',n.querySelector('[data-prog-sub]').textContent);
+  const cp=c.querySelector('[data-prog-pct]'),np=n.querySelector('[data-prog-pct]');
+  if(cp&&np&&cp.textContent!==np.textContent)cp.textContent=np.textContent;
+  const cb=c.querySelector('[data-prog-bar]'),nb=n.querySelector('[data-prog-bar]');
+  if(cb&&nb){
+   const wasIndet=cb.classList.contains('indet'),nowIndet=nb.classList.contains('indet');
+   // Toggling the class restarts the animation, so only do it on a real
+   // transition between the moving-bar and the percentage states.
+   if(wasIndet!==nowIndet)cb.classList.toggle('indet',nowIndet);
+   const ci=cb.querySelector('i'),ni=nb.querySelector('i');
+   if(ci&&ni&&ci.style.width!==ni.style.width)ci.style.width=ni.style.width;
+  }
+ });
+ return true;
+}
+function ovLiveBars(sc,dlP){
+ const bars=[];
+ if(sc&&sc.running){
+  const phase=SYNO_PHASES[sc.phase]||'同步索引';
+  let p=0,indet=true;
+  if(sc.phase==='items'&&sc.folders_total>0){p=pct(sc.folders_done,sc.folders_total);indet=false}
+  else if(sc.phase==='sha1'&&sc.hash_bytes_total>0){p=pct(sc.hash_bytes_done,sc.hash_bytes_total);indet=false}
+  else if(sc.phase==='sha1'&&sc.hash_total>0){p=pct(sc.hashed,sc.hash_total);indet=false}
+  else if(sc.phase==='reconcile'&&sc.folders_total>0){p=pct(sc.folders_done,sc.folders_total);indet=false}
+  let etaStr='';
+  if(sc.phase==='reconcile'){etaStr=sc.folders_total>0?`双向核对中（${sc.folders_done}/${sc.folders_total}）`:'双向核对中…'}
+  else{const fb=(sc.phase==='items'||sc.phase==='sha1')?'正在估算剩余时间…':(phase+'中…');etaStr=etaMain(sc,true,fb)}
+  const sub=[sc.phase==='reconcile'?'':(phase+'中'),sc.phase==='items'&&sc.folders_total?`${num(sc.folders_done)}/${num(sc.folders_total)} 目录`:'',`${num(sc.files)} 个文件`,sc.phase==='sha1'&&sc.hash_total?`哈希 ${num(sc.hashed)}/${num(sc.hash_total)}`:'',sc.speed_bps?size(sc.speed_bps)+'/s':'',sc.started_at?'已用 '+dur(sc.started_at):''].filter(Boolean).join(' · ');
+  bars.push(ovProgCard((sfInfo&&sfInfo.configured)?'群晖索引':'本地图库索引',etaStr,sub,p,indet,'index-cancel'));
+ }
+ if(dlP&&dlP.running){
+  // The fetch has no trustworthy total (gpmc exposes none), so it shows a
+  // moving bar with the real count and throughput; the percentage only
+  // appears during the write phase, where the total is exact.
+  const dlPhase=DL_PHASES[dlP.phase]||'刷新中';
+  const hasTot=Number(dlP.total||0)>0;
+  const fetching=dlP.phase==='reading';
+  const finishing=hasTot&&!fetching&&dlP.items>=dlP.total;
+  const p=hasTot&&!fetching?Math.min(100,pct(dlP.items,dlP.total)):0;
+  const eta=dlP.eta_seconds;
+  const etaStr=finishing?'正在完成最后核对…':(!fetching&&eta!=null&&eta>0)?'预计剩余 '+durSec(eta):'';
+  const rate=Number(dlP.items_per_sec||0);
+  // "items" while fetching is the count requested in this sync (from gpmc's
+  // page callback), so it is a true "pulled so far" figure.
+  const rateTxt=fetching?(rate>=1?num(Math.round(rate))+' 项/秒':'正在估算速率…'):'';
+  const sub=[finishing?'':dlPhase,dlP.items?`已拉取 ${num(dlP.items)}${hasTot&&!fetching?' / '+num(dlP.total):''} 项`:'',rateTxt,dlP.started_at?'已用 '+dur(dlP.started_at):''].filter(Boolean).join(' · ');
+  bars.push(ovProgCard('Google 云端索引',etaStr,sub,p,fetching||!hasTot||finishing,'gphotos-cancel'));
+ }
+ return bars.join('');
+}
+function isCalculating(r,kind){
+ r=r||{};
+ return !!(r.syno_running||r.remote_running||r.scope_dirty);
+}
+function inflightHtml(list){
+ return (list||[]).map((f,i)=>{
+  const slot=f.slot!=null?f.slot:i;
+  if(f.empty)return `<div class='inflight-item empty-slot' data-slot=${slot}><div class=inflight-top><span class=inflight-name>等待中…</span><em class=inflight-pct></em></div><div class=mini-prog><i style='width:0%'></i></div></div>`;
+  const hasP=f.progress!=null&&!isNaN(Number(f.progress));
+  const p=hasP?Math.max(0,Math.min(100,Math.round(Number(f.progress)))):0;
+  const txt=hasP?p+'%':esc(f.status||'');
+  return `<div class=inflight-item data-slot=${slot}><div class=inflight-top><span class=inflight-name>${esc(f.name)}</span><em class=inflight-pct>${txt}</em></div><div class=mini-prog><i style='width:${hasP?p:0}%'></i></div></div>`;
+ }).join('');
+}
+function renderTaskPanel(sp){
+ const cls=sp.isCard?'card':'task-block';
+ const prog=sp.hasProg?`<div class=progress style='${sp.isCard?'':'margin-top:10px'}'><i data-t-bar style='width:${sp.barPct}%'></i></div><div class=note data-t-counts>${sp.countsHtml}</div>`:'';
+ const inf=sp.inflight&&sp.inflight.length?`<div class=inflight data-t-inflight>${inflightHtml(sp.inflight)}</div>`:'';
+ return `<div class='${cls}' data-task-panel=${sp.kind} data-task-sig="${esc(sp.sig)}"><div class=run-top><div>${sp.headHtml}<div class=note style='${sp.isCard?'':'margin-top:4px'}' data-t-sub>${sp.subText}</div>${sp.extraSubHtml||''}</div><div class=tools>${sp.btnsHtml}</div></div>${prog}<div class='hint${sp.spText?'':' hidden'}' data-t-speed>${sp.spText}</div>${inf}${sp.hintsHtml||''}</div>`;
+}
+function padClock(v){
+ const m=String(v||'').trim().match(/^(\d{1,2}):(\d{2})$/);
+ return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';
+}
+function windowPicker(key,val){
+ const parts=String(val||'').split('-');
+ const s=parts.length===2?padClock(parts[0]):'',e=parts.length===2?padClock(parts[1]):'';
+ return `<div class='ctl win-picker' data-win=${key}><input type=time data-win-start=${key} value="${esc(s)}"><span class=note>—</span><input type=time data-win-end=${key} value="${esc(e)}"><button type=button class='btn small ${(!s&&!e)?'hidden':''}' data-act=win-clear data-key=${key}>清除</button></div><div class='range-hint hidden' data-win-hint=${key}></div>`;
+}
+function dateRangePicker(fromVal,toVal){
+ return `<div class='ctl date-picker'><input type=date data-set=download_date_from ${toVal?`max="${esc(toVal)}"`:''} value="${esc(fromVal)}"><span class=note>—</span><input type=date data-set=download_date_to ${fromVal?`min="${esc(fromVal)}"`:''} value="${esc(toVal)}"><button type=button class='btn small ${(!fromVal&&!toVal)?'hidden':''}' data-act=date-clear>清除</button></div><div class='range-hint hidden' data-date-hint></div>`;
+}
+function ovTaskSpecs(d,u,dlRun){
+ const t=d.library.total,dlCounts=d.download.counts||{},r=d.readiness||{};
+ const localReady=!!((d&&d.mounts&&d.mounts.length)||r.has_mounts||(sfInfo&&sfInfo.configured)),dlProv=!!(d&&d.download&&d.download.provider);
+ const upActive=ACTIVE.includes(u.state),dlActive=ACTIVE.includes(dlRun.state);
+ const dlTodo=Number(dlCounts.pending||0)+Number(dlCounts.failed||0);
+ const upWait=(r.upload_ready===false)?(isCalculating(r,'up')?'正在补算索引…':localReady?'待核对':'请先挂载图库目录'):`待上传 ${num(t.units)} 项 · ${size(t.queued_size)}`;
+ const dlWait=(r.download_ready===false)?(isCalculating(r,'dl')?'正在补算索引…':dlProv?'待核对':'请先登录 Google 账号'):`待下载 ${num(dlTodo)} 项 · ${num(dlCounts.done)} 已下载`;
+ const upBlk=d.safety.real_block||(dlActive?'云端下载进行中，暂不可开始上传':'');
+ const dlBlk=d.safety.download_block||(upActive?'上传进行中，暂不可开始下载':'');
+ return [
+  ovTaskSpec('上传','up',u,RUN,upWait,!t.units,upBlk,t.failed||0,'队列里没有待上传的项目','','开始上传','已有',r.upload_ready!==false,r.upload_reason||'',d.auto_upload_in),
+  ovTaskSpec('云端下载','dl',dlRun,DLSTATE,dlWait,!dlTodo,dlBlk,dlCounts.failed||0,'没有待下载的项目','','开始下载','跳过',r.download_ready!==false,r.download_reason||'',d.auto_download_in)
+ ];
+}
+function ovTasksHtml(d,u,dlRun){
+ return ovTaskSpecs(d,u,dlRun).map(renderTaskPanel).join('');
+}
+function ovAutoRefreshRow(d){
+ const ar=d&&d.auto_refresh;
+ if(!ar)return '';
+ const synoSec=Number(ar.effective_syno_sec||0),remMin=Number(ar.effective_remote_min||0);
+ if(synoSec<=0&&remMin<=0)return srow('自动刷新','仅手动刷新','orange');
+ const isLocal=ar.watch_mode==='local';
+ const synoLbl=synoSec>0?(synoSec>=60?(isLocal?`本地每 ${Math.round(synoSec/60)} 分钟`:`群晖每 ${Math.round(synoSec/60)} 分钟`):(isLocal?`本地每 ${synoSec} 秒`:`群晖每 ${synoSec} 秒`)):(isLocal?'本地仅手动':'群晖仅手动');
+ const remLbl=remMin>0?(remMin>=60?`云端每 ${Math.round(remMin/60)} 小时`:`云端每 ${remMin} 分钟`):'云端仅手动';
+ return srow('自动刷新',`${synoLbl} · ${remLbl}`,'green');
+}
+function ovStatusHtml(d,sf,sc,u,dlRun){
+ const t=d.library.total,run=u.run,active=ACTIVE.includes(u.state),dlActive=ACTIVE.includes(dlRun.state);
+ const dlCounts=d.download.counts||{},synced=!!((sf&&sf.last_sync)||sc.finished_at);
+ const phase=SYNO_PHASES[sc.phase]||'同步索引';
+ const scText=sc.running?`${phase} · ${sc.phase==='items'&&sc.folders_total?num(sc.folders_done)+'/'+num(sc.folders_total)+' 目录 · ':''}${num(sc.files)} 个文件${sc.phase==='sha1'&&sc.hash_total?` · 哈希 ${num(sc.hashed)}/${num(sc.hash_total)}`:''}`:sc.error?`失败：${esc(sc.error)}`:(sc.finished_at||(sf&&sf.last_sync))?`${when(sc.finished_at||sf.last_sync)} · ${num(((sc.last&&sc.last.files)!=null?sc.last.files:(sf&&sf.assets))||0)} 个文件`:'尚未同步';
+ const upText=active?`${RUN[u.state]} · ${num(run.processed)}/${num(run.total)}`:run?`${RUN[run.status]||run.status} · ${when(run.finished_at)}`:`${num(t.units)} 项待上传`;
+ const dlText=dlActive?`${DLSTATE[dlRun.state]} · ${num((dlRun.run||{}).processed)}/${num((dlRun.run||{}).total)}`:`待下载 ${num(dlCounts.pending)} · 已下载 ${num(dlCounts.done)} · 失败 ${num(dlCounts.failed)}`;
+ const errs=(d.logs_24h.error||0)+(d.logs_24h.critical||0),warns=d.logs_24h.warning||0;
+ return `${srow((sf&&sf.configured)?'群晖索引':'本地图库索引',scText,sc.running?'blue':sc.error?'red':synced?'green':'orange')}
+ ${ovAutoRefreshRow(d)}
+ ${srow('上传',upText,active?'blue':(run&&run.failed)?'orange':'green')}
+ ${srow('云端下载',dlText,dlActive?'blue':dlCounts.failed?'red':dlCounts.pending?'orange':'green')}
+ ${srow('Google 账号',esc(d.account.active||d.account.error||'未登录'),d.account.active?'green':'orange')}
+ ${srow(`<a data-act=jump-logs>24 小时日志</a>`,`${num(errs)} 错误 · ${num(warns)} 警告`,errs?'red':warns?'orange':'green')}`;
+}
+let ovStatsAt=0,ovStatsBusy=false;
+function ovHeroHtml(d,configured){
+ const t=(d&&d.library&&d.library.total)||{},r=(d&&d.readiness)||{};
+ return `${ring(pct(t.google,t.files))}<div class=hero-grid>
+ ${stat(num(t.files),'照片和视频',size(t.size))}
+ ${stat(num(t.google),'已在 Google',pct(t.google,t.files)+'%','green')}
+ ${stat((r.upload_ready===false)?(isCalculating(r,'up')?'正在补算索引…':((r.unhashed_in_scope||0)>0?'索引未完成':(configured?'待核对':'—'))):num(t.queued),'待上传',(r.upload_ready===false)?(isCalculating(r,'up')?'等待核算完成解锁':((configured||(r.unhashed_in_scope||0)>0)?'点击右上角刷新索引':'请先在设置中配置')):size(t.queued_size)+' · '+num(t.units)+' 项','blue')}
+ ${stat(num(t.live),'Live Photo',t.live_units?num(t.live_units)+' 组待传':'已配对')}
+ ${stat(num(t.duplicate),'本地重复','只传一份','purple')}
+ ${Number(t.failed)>0?stat(num(t.failed),'上传失败','下次自动重试','red'):stat(num(t.excluded),'不上传',t.ignored?num(t.ignored)+' 已忽略':'按目录/格式排除')}
+ </div>
+ <div class=hero-info>
+  <button type=button class=hero-info-btn aria-label='查看统计说明'>?</button>
+  <div class=hero-tip>
+   <h3>统计说明</h3>
+   <ul>
+    <li><b>照片和视频</b><span>全部未删除物理文件，Live Photo 的静态图与短视频各计 1 个</span></li>
+    <li><b>已在 Google</b><span>已上传成功或云端对账命中的文件数，左侧圆环为其占比</span></li>
+    <li><b>待上传</b><span>主数字为待传文件数，副文案项数为合并 Live Photo 配对后的实际任务单元数</span></li>
+    <li><b>Live Photo</b><span>主数字为全库已配对动态照片组数，待传含双方均未传及仅短视频待补传</span></li>
+    <li><b>本地重复</b><span>SHA1 相同的本地副本只上传主副本，其余自动跳过</span></li>
+    <li><b>不上传 / 失败</b><span>存在上传失败时显示红色失败数，失败为 0 时显示被目录或格式排除的文件数</span></li>
+   </ul>
+  </div>
+ </div>`;
+}
+function ovMountsHtml(d){
+ return (d.mounts||[]).map(m=>{const st=d.library&&d.library.mounts&&d.library.mounts[m.name];const dlDir=!!m.is_download;return `<div class=row><div class=grow><div class=mount-head><b>${esc(m.name)}</b>${m.read_only?pill('只读'):pill('可写','orange')}${dlDir?pill('云端下载目录','blue'):''}</div><div class=meta>${st?`${num(st.files)} 个文件 · ${size(st.size)} · ${num(st.queued)} 待上传`:'还没有文件'}</div></div>${st?`<div class=cov>${bar(st)}<span>${pct(st.google,st.files)}%</span></div>`:''}</div>`}).join('')||empty('没有挂载相册');
+}
+async function refreshOverviewStats(configured){
+ const now=Date.now();
+ if(ovStatsBusy||now-ovStatsAt<3000||curView!=='overview'||!ovInfo)return;
+ ovStatsBusy=true;ovStatsAt=now;
+ const ac=new AbortController();ovStatsAbort=ac;
+ try{
+  const d=await api('/api/overview',{signal:ac.signal});
+  if(curView!=='overview'||!ovInfo||ac.signal.aborted)return;
+  ovInfo.library=d.library;ovInfo.mounts=d.mounts;
+  if(d.download&&d.download.counts){if(!ovInfo.download)ovInfo.download={};ovInfo.download.counts=d.download.counts}
+  patchHtml($('#ov-hero'),ovHeroHtml(ovInfo,configured));
+  patchHtml($('#ov-mounts'),ovMountsHtml(ovInfo));
+ }catch(_){}finally{if(ovStatsAbort===ac)ovStatsAbort=null;ovStatsBusy=false}
+}
+async function viewOverview(main,sig){
+ const [d,sf]=await Promise.all([api('/api/overview',{signal:sig}),api('/api/synofoto/status',{signal:sig}).catch(()=>({configured:false,progress:{},albums:0,last_sync:null}))]);
+ if(curView!=='overview'||(sig&&sig.aborted))return;
+ ovInfo=d;sfInfo=sf;
+ const u=d.upload,sc=d.syno||{},active=ACTIVE.includes(u.state);
+ const configured=!!(d.mounts.length||(d.readiness&&d.readiness.has_mounts)),dlReady=!!(d.download&&d.download.provider);
+ const hasAcct=!!(d.account&&d.account.active);
+ const tips=[];
+ if(!d.mounts.length)tips.push(['orange','没有挂载任何相册：在 compose.yaml 的 volumes 里把群晖 Photos 目录挂到 /library 下。']);
+ const dlRun=d.download.status||{},dlActive=ACTIVE.includes(dlRun.state);
+ const dlP=(d.download&&d.download.progress)||{};
+ ovWasBusy=!!(sc.running||dlP.running||active||dlActive);
+ if(curView!=='overview')return;
+ const toolsH=ovToolsHtml(sc,dlP,configured,dlReady),pipeH=ovPipeHtml(d,sf,sc,dlP),barsH=ovLiveBars(sc,dlP),heroH=ovHeroHtml(d,configured),tasksH=ovTasksHtml(d,u,dlRun),statusH=ovStatusHtml(d,sf,sc,u,dlRun);
+ main.innerHTML=`<div class=page>
+ <div class=head><div><h1>概览</h1><div class=sub>${d.mounts.length} 个图库目录 · ${hasAcct?esc(d.account.active):'未登录 Google 账号'}</div></div>
+ <div id=ov-tools class=tools>${toolsH}</div></div>
+ <div id=ov-pipe>${pipeH}</div>
+ <div id=ov-bars class=tips>${barsH}</div>
+ ${tips.length?`<div class=tips>${tips.map(([c,m])=>`<div class='tip glass'><span class='dot ${c}'></span><div>${m}</div></div>`).join('')}</div>`:''}
+ <div id=ov-hero class='card hero'>${heroH}</div>
+ <div class=card><h2>当前任务</h2><div id=ov-tasks>${tasksH}</div></div>
+ <div class='grid g2'>
+ <div class=card><h2>挂载目录<span class=note> · 来自 Docker 只读挂载</span></h2><div id=ov-mounts class=list>${ovMountsHtml(d)}</div></div>
+ <div class=card status><h2>状态</h2><div id=ov-status class=list>${statusH}</div></div></div></div>`;
+ if(window.GM_I18N)GM_I18N.applyI18n(main);
+ seedPatch($('#ov-tools'),toolsH);seedPatch($('#ov-pipe'),pipeH);seedPatch($('#ov-hero'),heroH);seedPatch($('#ov-status'),statusH);
+ const ovTasksEl=$('#ov-tasks');if(ovTasksEl)ovTasksEl._lastLang=window.GM_I18N?GM_I18N.getLang():'zh';
+}
+
+async function tickOverview(){
+ const m=$('#main'),modal=$('#modal');
+ if(curView!=='overview'||!m||(modal&&!modal.classList.contains('hidden')))return;
+ if(!ovInfo||!$('#ov-bars')){try{await viewOverview(m)}catch(e){}return}
+ let lv;try{lv=await api('/api/overview/live')}catch(e){return}
+ if(curView!=='overview'||!$('#ov-bars'))return;
+ const sc=maskProg(lv.syno||{},'indexCancelUntil'),dlP=maskProg(lv.download_progress||{},'remoteCancelUntil'),u=lv.upload||{},dlRun=lv.download||{};
+ syncGphotosBusy(!!dlP.running);
+ if(lv.readiness)ovInfo.readiness=lv.readiness;
+ if('auto_upload_in' in lv)ovInfo.auto_upload_in=lv.auto_upload_in;
+ if('auto_download_in' in lv)ovInfo.auto_download_in=lv.auto_download_in;
+ if(lv.auto_refresh)ovInfo.auto_refresh=lv.auto_refresh;
+ ovInfo.upload=u;
+ if(!ovInfo.download)ovInfo.download={};
+ ovInfo.download.status=dlRun;
+ const r=ovInfo.readiness||{};
+ const busy=!!(sc.running||dlP.running||r.scope_dirty||ACTIVE.includes(u.state)||ACTIVE.includes(dlRun.state));
+ const configured=!!((ovInfo.mounts&&ovInfo.mounts.length)||r.has_mounts),dlReady=!!(ovInfo.download&&ovInfo.download.provider);
+ patchHtml($('#ov-tools'),ovToolsHtml(sc,dlP,configured,dlReady));
+ patchHtml($('#ov-pipe'),ovPipeHtml(ovInfo,sfInfo,sc,dlP));
+ patchProgCards($('#ov-bars'),ovLiveBars(sc,dlP));
+ patchHtml($('#ov-hero'),ovHeroHtml(ovInfo,configured));
+ patchHtml($('#ov-tasks'),ovTasksHtml(ovInfo,u,dlRun));
+ patchHtml($('#ov-status'),ovStatusHtml(ovInfo,sfInfo,sc,u,dlRun));
+ if(busy)refreshOverviewStats(configured);
+ const finished=ovWasBusy&&!busy;
+ ovWasBusy=busy;
+ if(finished){try{await viewOverview(m)}catch(e){}}
+}
+// ---------------------------------------------------------------- 图库
+function filesTable(f){
+ if(!f.items.length)return empty('没有符合条件的文件');
+ const base=f.path?f.path+'/':'';
+ return `<table><thead><tr><th>文件</th><th>状态</th><th class=r>大小</th><th>说明</th></tr></thead><tbody>${f.items.map(it=>{
+  const s=STATE[it.state]||[it.state,''],notes=[];
+  if(it.live_role==='still')notes.push('Live Photo · '+esc(it.live_partner));
+  if(it.live_role==='video')notes.push('Live 视频 · '+esc(it.live_partner));
+  if(it.dup_of)notes.push('与 '+esc(it.dup_of)+' 相同');
+  if(it.reason==='modified'&&it.state==='queued')notes.push('已修改，会重新上传');
+  if(it.error)notes.push(`<span class=err>${esc(it.error)}</span>`);
+  if(it.uploaded_at&&it.state==='google')notes.push(when(it.uploaded_at));
+  if(it.state==='failed')notes.push(`<button class='btn small' data-act=asset-retry data-id=${it.id}>重试</button><button class='btn small' data-act=asset-ignore data-id=${it.id}>忽略</button>`);
+  if(it.state==='ignored')notes.push(`<button class='btn small' data-act=asset-retry data-id=${it.id}>恢复待传</button>`);
+  const rel=it.rel.startsWith(base)?it.rel.slice(base.length):it.rel;
+  const thumb=it.kind!=='video'?`<img class=thumb data-src='${it.syno_item_id?`/api/synofoto/thumb?id=${Number(it.syno_item_id)||0}&amp;size=sm`:`/api/library/thumb?rel=${enc(it.rel)}`}' data-act=thumb-open data-rel='${esc(it.rel)}' data-syno='${esc(it.syno_item_id||'')}' onerror="if(this.dataset.syno){this.dataset.syno='';this.src='/api/library/thumb?rel='+encodeURIComponent(this.dataset.rel)}else{this.style.display='none'}">`:'';
+  return `<tr><td class=fname title='${esc(it.rel)}'><div class=fcell>${thumb}<span>${esc(rel)}</span></div></td><td data-label="${esc(T('状态'))}">${pill(s[0],s[1])}</td><td class='r mono' data-label="${esc(T('大小'))}">${size(it.size)}</td><td class=note data-label="${esc(T('说明'))}">${notes.join(' · ')}</td></tr>`}).join('')}</tbody></table>`;
+}
+function pager(f){const pages=Math.ceil(f.total/f.size);if(pages<=1)return '';return `<div class=pager><button class=btn data-act=lib-page data-p=${f.page-1} ${f.page<=1?'disabled':''}>上一页</button><span>${f.page} / ${pages} · 共 ${num(f.total)}</span><button class=btn data-act=lib-page data-p=${f.page+1} ${f.page>=pages?'disabled':''}>下一页</button></div>`}
+function libTreeHtml(tree){
+ const rows=[treeRow(tree.self,true),...tree.children.map(n=>treeRow(n,false))].join('')||empty('没有挂载任何相册');
+ return `${crumbs(tree.path,'lib-go')}<div class='list tree'>${rows}</div>${tree.loose_files&&tree.loose_files.files?`<div class=hint>这一层直接放着 ${num(tree.loose_files.files)} 个文件</div>`:''}${legend()}`;
+}
+async function refreshLibFiles(){
+ const wrap=$('#lib-files-wrap');if(!wrap)return;
+ clearThumbQueue();
+ const files=await api(`/api/library/files?path=${enc(lib.path)}&status=${lib.status}&q=${enc(lib.q)}&page=${lib.page}&size=100`);
+ if($('#lib-files-wrap')===wrap){wrap.innerHTML=`${filesTable(files)}${pager(files)}`;if(window.GM_I18N)GM_I18N.applyI18n(wrap);observeThumbs(wrap)}
+}
+async function refreshUploadLib(){
+ const wrap=$('#lib-tree-wrap');if(!wrap)return;
+ clearThumbQueue();
+ let info,tree,files;
+ try{[info,tree,files]=await Promise.all([api('/api/upload'),api('/api/library/tree?path='+enc(lib.path)),api(`/api/library/files?path=${enc(lib.path)}&status=${lib.status}&q=${enc(lib.q)}&page=${lib.page}&size=100`)])}catch(e){return}
+ if(curView!=='upload'||$('#lib-tree-wrap')!==wrap)return;
+ upInfo=info;
+ libDownloadMount=tree.download_mount||'FromGoogle';
+ libDownloadExcluded=!!libDownloadMount&&tree.download_mount_upload!=='on';
+ const runEl=$('#up-run');if(runEl)patchHtml(runEl,upRunPanel(upInfo.status));
+ wrap.innerHTML=libTreeHtml(tree);
+ if(window.GM_I18N)GM_I18N.applyI18n(wrap);
+ applyTransferLocks(isTransferLocked());
+ const fEl=$('#lib-files-wrap');if(fEl){fEl.innerHTML=`${filesTable(files)}${pager(files)}`;if(window.GM_I18N)GM_I18N.applyI18n(fEl);observeThumbs(fEl)}
+}
+
+// ---------------------------------------------------------------- 上传
+const dateOf=t=>{if(!t)return '—';let v=t;if(typeof v==='number'||/^\d+$/.test(String(v))){const n=Number(v);v=n>0&&n<1e12?n*1000:n}const d=new Date(v);return isNaN(d)?'—':d.toLocaleDateString(I18N_LOCALE(),{year:'numeric',month:'2-digit',day:'2-digit'})};
+const opts=(pairs,cur)=>pairs.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(l)}</option>`).join('');
+function runColor(s){return s==='running'?'blue':s==='completed'?'green':s==='failed'?'red':['paused','stopped','stopping','interrupted','completed_with_errors'].includes(s)?'orange':''}
+const runPill=(s,m)=>pill((m||RUN)[s]||s,runColor(s));
+function speed(st,startedAt){st=st||{};const p=[];if(st.speed_bps)p.push(size(st.speed_bps)+'/s');else if(st.items_per_min)p.push(Math.round(st.items_per_min)+' 项/分');if(startedAt)p.push('已用 '+dur(startedAt));return p.join(' · ')}
+function upTarget(){const i=upInfo||{},m=i.album_mode||'root';if(m==='root')return 'Google 相册根目录';if(m==='all')return i.album?`相册「${esc(i.album)}」`:'根目录（没填相册名）';return '按 NAS 相册分组'}
+function taskBtns(kind,state,no,block,failed,emptyMsg,simLabel,realLabel,readyOk=true,readyReason='',preSync=false){
+ const active=ACTIVE.includes(state),gated=!readyOk&&!active,startDis=!!(active||no||block||gated),why=esc(gated?(readyReason||'等待对账就绪'):(block||emptyMsg));
+ const acts=[];
+ if(simLabel)acts.push(`<button class=btn data-act=${kind}-start data-mode=simulate ${(active||no||block||gated)?`disabled title="${why}"`:''}>${simLabel}</button>`);
+ acts.push(`<button class='btn ${!startDis?'primary':''}' data-act=${kind}-start data-mode=real ${startDis?`disabled title="${why}"`:''}>${realLabel}</button>`);
+ acts.push(`<button class=btn data-act=${kind}-pause ${(state!=='running'||preSync)?'disabled':''}>暂停</button>`);
+ acts.push(`<button class='btn ${state==='paused'?'primary':''}' data-act=${kind}-resume ${state!=='paused'?'disabled':''}>继续</button>`);
+ acts.push(`<button class='btn danger' data-act=${kind}-stop ${(state!=='running'&&state!=='paused')?'disabled':''}>${state==='stopping'?'正在停止…':'停止'}</button>`);
+ return acts.join('');
+}
+function ovTaskSpec(title,kind,st,map,idleLine,no,block,failed,emptyMsg,simLabel,realLabel,skipLabel,readyOk=true,readyReason='',autoIn=null){
+ st=st||{};const run=st.run||{},state=st.state||'idle',active=ACTIVE.includes(state),total=run.total||0,proc=run.processed||0;
+ const preSync=state==='running'&&st.phase==='pre_sync';
+ const syncing=!preSync&&kind==='up'&&state==='running'&&st.phase==='syncing_remote';
+ const statusPill=preSync?pill('刷新索引中','blue'):syncing?pill('同步云端索引中','blue'):runPill(state,map);
+ const etaStr=active?(preSync?'正在刷新并核对最新索引…':syncing?'正在对账云端索引…':etaMain(st,true)):idleLine;
+ const extra=[etaStr];
+ if(autoIn!=null&&autoIn>0&&!active&&readyOk)extra.push(`将在 ${autoIn} 秒后自动开始（也可点立即开始）`);
+ if(st.paused_by_window)extra.push('时段外自动暂停');
+ if(!active&&run.finished_at&&run.stop_reason)extra.push(esc(run.stop_reason));
+ const btns=taskBtns(kind,state,no,block,failed,emptyMsg,simLabel,realLabel,readyOk,readyReason,preSync);
+ const hasProg=!!(active&&total),barPct=hasProg?taskPct(run,proc,total):0;
+ const countsHtml=hasProg?`${num(proc)} / ${num(total)} · 成功 ${num(run.succeeded)} · ${skipLabel} ${num(run.skipped)} · 失败 ${num(run.failed)}`:'';
+ const spText=speed(st,active?run.started_at:null),inf=st.inflight||[];
+ const gateText=!active?(readyOk?block:(readyReason||block)):'';
+ const hintsHtml=gateText?`<div class='hint warn'>${esc(gateText)}</div>`:'';
+ const sig=[state,preSync?1:0,syncing?1:0,no?1:0,block||'',readyOk?1:0,readyReason||'',autoIn||0,hasProg?1:0,inf.length,gateText||''].join('|');
+ return {kind,isCard:false,sig,headHtml:`<div class=inline><b>${title}</b>${statusPill}</div>`,subText:extra.join(' · '),btnsHtml:btns,hasProg,barPct,countsHtml,spText,inflight:inf,hintsHtml};
+}
+function overviewTaskBlock(title,kind,st,map,idleLine,no,block,failed,emptyMsg,simLabel,realLabel,skipLabel,readyOk=true,readyReason='',autoIn=null){
+ return renderTaskPanel(ovTaskSpec(title,kind,st,map,idleLine,no,block,failed,emptyMsg,simLabel,realLabel,skipLabel,readyOk,readyReason,autoIn));
+}
+function upRunSpec(st){
+ st=st||{};const run=st.run||{},state=st.state||'idle',active=ACTIVE.includes(state),preSync=state==='running'&&st.phase==='pre_sync',syncing=!preSync&&state==='running'&&st.phase==='syncing_remote';
+ const q=(upInfo&&upInfo.queue)||{units:0,size:0,live:0},failed=(upInfo&&upInfo.failed_count)||0,r=(upInfo&&upInfo.readiness)||{};
+ const readyOk=r.upload_ready!==false,readyReason=r.upload_reason||'';
+ const block=st.real_block||(upInfo&&upInfo.real_block)||(!active&&upInfo&&upInfo.transfer_active?'云端下载进行中，暂不可开始上传':''),total=run.total||0,proc=run.processed||0;
+ const upCalc=isCalculating(r,'up');
+ const label=preSync?'刷新索引中':syncing?'核对云端中':(active?(RUN[state]||state):(run.finished_at?(RUN[run.status]||run.status):(!readyOk?(upCalc?'正在补算索引…':'待核对'):'待上传')));
+ const acts=taskBtns('up',state,!q.units,block,failed,'队列里没有待上传的项目','','开始上传',readyOk,readyReason,preSync);
+ const qText=!readyOk?(upCalc?'待上传 正在补算索引…':'待上传 待核对'):`待上传 ${num(q.units)} 项 · ${size(q.size)}${q.live?` · ${num(q.live)} 组 Live Photo`:''}`;
+ const subText=`${qText} · ${num((upInfo&&upInfo.threads)||16)} 线程 · ${upTarget()}`;
+ const etaStr=active?(preSync?'正在刷新并核对最新索引…':syncing?'正在核对 Google 云端索引…':etaMain(st,true)):'';
+ const hasProg=!!(active&&total),barPct=hasProg?taskPct(run,proc,total):0;
+ const countsHtml=hasProg?`${etaStr?`<b>${esc(etaStr)}</b> · `:''}${num(proc)} / ${num(total)} · 成功 ${num(run.succeeded)} · 已有 ${num(run.skipped)} · 失败 ${num(run.failed)}`:'';
+ const spText=speed(st,active?run.started_at:null),inf=st.inflight||[];
+ const hints=[];
+ if(!readyOk&&readyReason&&!active)hints.push(esc(readyReason));
+ if(upInfo&&upInfo.auto_upload_in!=null&&upInfo.auto_upload_in>0&&!active&&readyOk)hints.push(`已就绪 ${num(q.units)} 项，将在 ${upInfo.auto_upload_in} 秒后自动开始（也可点立即开始）`);
+ if(preSync)hints.push('正在刷新并核对最新索引，完成后将自动开始上传…');
+ if(syncing)hints.push('上传前正在拉取 Google 云端索引并跳过已上传文件…');
+ if(st.paused_by_window)hints.push('已到上传时段外，任务暂停；回到时段内会自动继续。');
+ if(st.backoff_seconds)hints.push(num(st.backoff_seconds)+' 秒后重试。');
+ if(block&&!active&&readyOk)hints.push(esc(block));
+ if(run.stop_reason&&!active)hints.push('结束原因：'+esc(run.stop_reason));
+ const hintsHtml=hints.map(h=>`<div class='hint warn'>${h}</div>`).join('');
+ const sig=[label,state,preSync?1:0,syncing?1:0,!q.units?1:0,block||'',readyOk?1:0,readyReason||'',hasProg?1:0,inf.length,hintsHtml].join('|');
+ return {kind:'up',isCard:true,sig,headHtml:`<div class=big>${label}</div>`,subText,btnsHtml:acts,hasProg,barPct,countsHtml,spText,inflight:inf,hintsHtml};
+}
+function upRunPanel(st){
+ return renderTaskPanel(upRunSpec(st));
+}
+function runsTable(runs,kind){
+ runs=runs||[];if(!runs.length)return empty('还没有运行记录');
+ const rows=runs.map(r=>`<tr><td class=mono>#${r.id}</td><td data-label="${esc(T('开始'))}">${when(r.started_at)}</td><td data-label="${esc(T('模式'))}">${r.mode==='real'?'真实':'模拟'}</td><td data-label="${esc(T('状态'))}">${runPill(r.status,kind==='dl'?DLSTATE:RUN)}</td>
+ <td data-label="${esc(T('进度'))}">${num(r.processed)} / ${num(r.total)}${r.bytes_total?` · ${size(r.bytes_done)} / ${size(r.bytes_total)}`:''}</td><td class=r data-label="${esc(T('失败'))}">${r.failed?`<b class=err>${num(r.failed)}</b>`:'0'}</td>
+ <td class='r tools' style='justify-content:flex-end'>${r.failed?`<button class='btn small' data-act=${kind}-failures data-id=${r.id}>失败项</button>`:''}<button class='btn small' data-act=run-logs data-id=${r.id} data-src=${kind==='dl'?'download':'upload'}>日志</button></td></tr>`).join('');
+ return `<table><thead><tr><th>#</th><th>开始</th><th>模式</th><th>状态</th><th>进度</th><th class=r>失败</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function upThreadsCtl(threads,maxThreads){
+ return `<div id=up-threads-ctl class=ctl><button class=btn data-act=up-threads data-v="${threads-1}" ${threads<=1?'disabled':''}>−</button><b>${threads}</b><button class=btn data-act=up-threads data-v="${threads+1}" ${threads>=maxThreads?'disabled':''}>+</button></div>`;
+}
+async function viewUpload(main,sig){
+ const [info,tree,files,sf]=await Promise.all([
+  api('/api/upload',{signal:sig}),
+  api('/api/library/tree?path='+enc(lib.path),{signal:sig}),
+  api(`/api/library/files?path=${enc(lib.path)}&status=${lib.status}&q=${enc(lib.q)}&page=${lib.page}&size=100`,{signal:sig}),
+  api('/api/synofoto/status',{signal:sig}).catch(()=>({progress:{}}))
+ ]);
+ if(curView!=='upload'||(sig&&sig.aborted))return;
+ upInfo=info;sfInfo=sf;
+ libSyncing=!!((sf&&sf.progress)||{}).running;
+ libDownloadMount=tree.download_mount||'FromGoogle';
+ libDownloadExcluded=!!libDownloadMount&&tree.download_mount_upload!=='on';
+ const i=upInfo,threads=i.threads||16,maxThreads=i.threads_max||16;
+ const hasMounts=!!((i.readiness&&i.readiness.has_mounts)||(sf&&(sf.has_mounts||sf.configured))),synoCfg=!!(sf&&sf.configured);
+ const upRunsH=runsTable(i.runs,'up');
+ main.innerHTML=`<div class=page>
+ <div class=head><div><h1>上传</h1><div class=sub>勾选要上传的文件夹，把还没进 Google 的照片传上去。没勾选的只保留索引、不上传。</div></div>
+ <div class=tools><button class='btn ${libSyncing?'':'hidden'}' id=lib-cancel data-act=index-cancel>取消</button><button class=btn id=lib-sync data-act=syno-sync ${(libSyncing||!hasMounts)?'disabled':''} ${hasMounts?'':"title='请先在 compose.yaml 挂载 /library 图库目录'"}>${libSyncing?'同步中…':(synoCfg?'同步群晖索引':'扫描本地图库')}</button></div></div>
+ <div id=up-run>${upRunPanel(i.status)}</div>
+ <div id=up-settings-card class=card><div class=form><h2>上传设置<span class='note lock-note'></span></h2>
+ ${field('相册',synoCfg?'直接放根目录 / 全部放进一个相册 / 按 NAS 相册分组':'直接放根目录 / 全部放进一个相册 / 按 NAS 相册分组（按 NAS 相册需配置群晖 Photos）',`<select data-set=album_mode>${opts([['root','直接放根目录'],['all','全部放进一个相册'],['albums','按 NAS 相册分组']],i.album_mode)}</select>`)}
+ <div id=up-album-row class='item ${i.album_mode==='all'?'':'hidden'}'><div class=lab><div class=t>相册名</div><div class=d>留空则放根目录；相册不存在会自动新建，已存在则直接加入</div></div><div class=ctl-wrap><input type=text data-set=album value="${esc(i.album)}" placeholder="例如 家庭照片"></div></div>
+ ${field('并发线程','同时上传几个文件。网络不稳时调低。',upThreadsCtl(threads,maxThreads))}
+ ${field('包含视频','照片之外的视频也一起上传',sw('include_video',i.include_video))}
+ ${field('Live Photo','静态图和短视频配对上传，Google 里仍是一张动态照片',sw('live_photos',i.live_photos))}
+ ${field('自动上传','索引完成后自动开始上传',sw('auto_upload',i.auto_upload))}
+ ${field('上传时段',`不选 = 全天不限；支持跨午夜，按服务器时区 ${esc(i.server_tz||'Asia/Shanghai (UTC+8)')} 生效`,windowPicker('upload_window',i.upload_window))}
+ </div></div>
+ <div id=up-dir-card class=card><h2>上传目录<span class=note> · 勾选要上传的文件夹（连续操作 3 秒后自动核算）</span><span class='note lock-note'></span></h2><div id=lib-tree-wrap>${libTreeHtml(tree)}</div></div>
+ <div class=card><h2>图库文件</h2><div class=toolbar>${seg([['','全部'],['queued','待上传'],['google','已在 Google'],['excluded','不上传'],['failed','失败'],['duplicate','重复'],['live','Live Photo']],lib.status,'lib-filter')}<input type=search id=lib-q placeholder='搜索文件名' value='${esc(lib.q)}'></div><div id=lib-files-wrap>${filesTable(files)}${pager(files)}</div></div>
+ <div class=card><h2>运行记录</h2><div id=up-runs>${upRunsH}</div></div></div>`;
+ if(window.GM_I18N)GM_I18N.applyI18n(main);
+ seedPatch($('#up-runs'),upRunsH);
+ const upRunEl=$('#up-run');if(upRunEl)upRunEl._lastLang=window.GM_I18N?GM_I18N.getLang():'zh';
+ applyTransferLocks(isTransferLocked());
+ observeThumbs($('#lib-files-wrap'));
+}
+function isTransferLocked(){
+ if(curView==='overview'&&ovInfo){
+  const us=(ovInfo.upload&&ovInfo.upload.state)||'idle',ds=(ovInfo.download&&ovInfo.download.status&&ovInfo.download.status.state)||'idle';
+  return ACTIVE.includes(us)||ACTIVE.includes(ds);
+ }
+ const info=curView==='download'?dlInfo:(upInfo||dlInfo);
+ if(!info)return false;
+ const st=info.status||{};
+ return !!(info.transfer_active||st.active||ACTIVE.includes(st.state));
+}
+function applyTransferLocks(locked){
+ const tip=T(locked?'上传或下载进行中，暂不可修改设置':'');
+ const threads=(upInfo&&upInfo.threads)||16,maxThreads=(upInfo&&upInfo.threads_max)||16;
+ const dlThreads=(dlInfo&&dlInfo.threads)||((dlInfo&&dlInfo.settings&&dlInfo.settings.threads)||16),dlMax=(dlInfo&&dlInfo.threads_max)||16;
+ ['#up-settings-card','#up-dir-card','#dl-settings-card'].forEach(sel=>{
+  const card=$(sel);if(!card)return;
+  const note=card.querySelector('.lock-note');
+  if(note)note.textContent=T(locked?' · 任务进行中，设置已锁定':'');
+  card.querySelectorAll('input,select,button[data-set],button[data-act=up-threads],button[data-act=dl-threads],button[data-act=scope],button[data-act=win-clear],button[data-act=date-clear]').forEach(el=>{
+   if(locked){
+    el.disabled=true;el.title=tip;
+   }else{
+    if(el.dataset.act==='up-threads'){
+     const v=Number(el.dataset.v);
+     el.disabled=v<1||v>maxThreads||threads===v;
+    }else if(el.dataset.act==='dl-threads'){
+     const v=Number(el.dataset.v);
+     el.disabled=v<1||v>dlMax||dlThreads===v;
+    }else if(el.dataset.act==='win-clear'||el.dataset.act==='date-clear'){
+     el.disabled=false;
+    }else{
+     el.disabled=false;
+    }
+    el.title=el.dataset.act==='scope'?T(el.dataset.on==='1'?'选择上传':'取消上传'):'';
+   }
+  });
+ });
+ return locked;
+}
+async function tickUpload(){
+ if(!$('#up-run'))return;
+ let d,sf=null;try{[d,sf]=await Promise.all([api('/api/upload/status'),libSyncing?api('/api/synofoto/status').catch(()=>null):Promise.resolve(null)])}catch(e){return}
+ if(!$('#up-run'))return;
+ const st=d.status||{};
+ const was=upInfo&&upInfo.status?ACTIVE.includes(upInfo.status.state):false;
+ if(upInfo){upInfo.status=st;if(d.runs)upInfo.runs=d.runs;if(d.readiness)upInfo.readiness=d.readiness;if('auto_upload_in' in d)upInfo.auto_upload_in=d.auto_upload_in;if('transfer_active' in d)upInfo.transfer_active=d.transfer_active}
+ if(was&&!ACTIVE.includes(st.state)){try{await refreshUploadLib()}catch(e){}}
+ if(!$('#up-run'))return;
+ patchTaskContainer($('#up-run'),[upRunSpec((upInfo&&upInfo.status)||st)]);
+ patchHtml($('#up-runs'),runsTable((upInfo&&upInfo.runs)||d.runs,'up'));
+ applyTransferLocks(!!(d.transfer_active||ACTIVE.includes(st.state)));
+ if(sf){
+  const running=!!((sf.progress)||{}).running,hasMounts=!!((upInfo&&upInfo.readiness&&upInfo.readiness.has_mounts)||sf.has_mounts||sf.configured),synoCfg=!!sf.configured;
+  const sb=$('#lib-sync');if(sb){sb.disabled=running||!hasMounts;sb.textContent=T(running?'同步中…':(synoCfg?'同步群晖索引':'扫描本地图库'))}
+  const lc=$('#lib-cancel');if(lc)lc.classList.toggle('hidden',!running);
+  if(libSyncing&&!running){libSyncing=false;await refreshUploadLib()}
+ }
+}
+
+// ---------------------------------------------------------------- 云端下载
+const dl={status:'',q:'',page:1};
+const dlCount=k=>((dlInfo&&dlInfo.summary&&dlInfo.summary.counts)||{})[k]||0;
+const dlStats=()=>['pending','done','probable_dup','remote_duplicate','failed','ignored'].map(k=>stat(num(dlCount(k)),DLCOUNTS[k][0],'',DLCOUNTS[k][1])).join('');
+function dlIndex(){
+ const s=(dlInfo&&dlInfo.summary)||{},p=maskProg(s.progress||{},'remoteCancelUntil'),n=Object.values(s.counts||{}).reduce((a,b)=>a+Number(b||0),0),running=!!p.running,ready=!!s.provider;
+ const phase={loading:'读取索引来源',reading:'正在拉取云端索引',writing:'写入数据库并对账',idle:'空闲',error:'出错'}[p.phase]||p.phase||'';
+ const hasTot=Number(p.total||0)>0,w=hasTot?Math.max(2,Math.min(100,pct(p.items,p.total))):35;
+ const dlEta=etaMain(p,running,(hasTot&&p.items>=p.total)?'预计剩余 约 30 秒内':'正在估算剩余时间…');
+ return `<div class=card><div class=run-top><div><div class=big>云端索引</div><div class=note>${esc(providerLabel(s.provider))} · 上次同步 ${when(s.last_sync)} · ${num(n)} 项</div></div>
+ <div class=tools>${running?`<button class=btn data-act=gphotos-cancel>取消</button>`:''}<button class=btn data-act=dl-refresh ${(running||!ready)?'disabled':''} ${!ready&&!running?`title="${esc(s.provider_error||'请先登录 Google 账号')}"`:''}>${running?'刷新中…':'刷新索引'}</button></div></div>
+ ${running?`<div class='progress ${hasTot?'':'indet'}' style='margin:12px 0 8px'><i style='width:${w}%'></i></div><div class=hint style='margin-top:0'><b>${esc(dlEta)}</b> · ${phase}${p.items?' · 已拉取 '+num(p.items)+(hasTot?' / '+num(p.total):'')+' 项':''}${Number(p.items_per_sec||0)>=1?' · '+num(Math.round(Number(p.items_per_sec)))+' 项/秒':''}${p.started_at?' · 已用 '+dur(p.started_at):''}</div>`:''}
+ ${p.error&&p.error!==s.provider_error?`<div class='hint err'>${esc(p.error)}</div>`:''}
+ ${s.provider_error?`<div class='hint err'>${esc(s.provider_error)}</div>`:''}
+ ${!s.last_sync&&!running&&ready?`<div class=hint>还没有索引，点「刷新索引」拉取云端列表。</div>`:''}</div>`;
+}
+function dlThreadsCtl(threads,maxThreads){
+ return `<div id=dl-threads-ctl class=ctl><button class=btn data-act=dl-threads data-v="${threads-1}" ${threads<=1?'disabled':''}>−</button><b>${threads}</b><button class=btn data-act=dl-threads data-v="${threads+1}" ${threads>=maxThreads?'disabled':''}>+</button></div>`;
+}
+function dlRunSpec(st){
+ st=st||{};const run=st.run||{},state=st.state||'idle',active=ACTIVE.includes(state),preSync=state==='running'&&st.phase==='pre_sync',block=(dlInfo&&dlInfo.real_block)||(!active&&dlInfo&&dlInfo.transfer_active?'上传进行中，暂不可开始下载':'');
+ const r=(dlInfo&&dlInfo.readiness)||{},readyOk=r.download_ready!==false,readyReason=r.download_reason||'';
+ const filt=(dlInfo&&dlInfo.filtered)||null,disk=(dlInfo&&dlInfo.disk)||null;
+ const pending=filt?filt.pending:dlCount('pending'),failed=filt?filt.failed:dlCount('failed'),todo=pending+failed,total=run.total||0,proc=run.processed||0;
+ const target=(dlInfo&&(dlInfo.mount||dlInfo.dir))||'下载目录';
+ const dlCalc=isCalculating(r,'dl');
+ const threads=st.threads||(dlInfo&&dlInfo.threads)||((dlInfo&&dlInfo.settings&&dlInfo.settings.threads)||16);
+ const label=preSync?'刷新索引中':(active?(DLSTATE[state]||state):(run.finished_at?(DLSTATE[run.status]||run.status):(!readyOk?(dlCalc?'正在补算索引…':'待核对'):'待下载')));
+ const acts=taskBtns('dl',state,!todo,block,failed,'没有待下载的项目','','开始下载',readyOk,readyReason,preSync);
+ const subText=`${!readyOk?(dlCalc?'待下载 正在核对疑似重复文件…':'待下载 待核对'):`待下载 ${num(todo)} 项`} · ${num(dlCount('done'))} 已下载 · ${num(threads)} 线程 · 保存到 ${esc(target)}`;
+ const diskLine=disk&&disk.available?`<div class='${(!disk.writable||disk.low_space)?'hint err':'note'}' style='margin-top:4px'>磁盘剩余 ${size(disk.free_bytes)} / ${size(disk.total_bytes)}${disk.min_free_gb?` · 保护阈值 ${disk.min_free_gb} GB`:''}${!disk.writable?' · 下载目录不可写':disk.low_space?' · 剩余空间不足，已停止写入':''}</div>`:'';
+ const etaStr=active?(preSync?'正在刷新并核对最新索引…':etaMain(st,true)):'';
+ const hasProg=!!(active&&total),barPct=hasProg?taskPct(run,proc,total):0;
+ const countsHtml=hasProg?`${etaStr?`<b>${esc(etaStr)}</b> · `:''}${num(proc)} / ${num(total)} · 成功 ${num(run.succeeded)} · 跳过 ${num(run.skipped)} · 失败 ${num(run.failed)}`:'';
+ const spText=speed(st,active?run.started_at:null),inf=st.inflight||[];
+ const hints=[];
+ if(!readyOk&&readyReason&&!active)hints.push(esc(readyReason));
+ if(dlInfo&&dlInfo.auto_download_in!=null&&dlInfo.auto_download_in>0&&!active&&readyOk)hints.push(`已就绪 ${num(todo)} 项，将在 ${dlInfo.auto_download_in} 秒后自动开始（也可点立即开始）`);
+ if(preSync)hints.push('正在刷新并核对最新索引，完成后将自动开始下载…');
+ if(st.paused_by_window)hints.push('已到下载时段外，任务暂停；回到时段内会自动继续。');
+ if(state==='paused'&&st.stop_reason)hints.push('暂停原因：'+esc(st.stop_reason));
+ if(block&&!active&&readyOk)hints.push(esc(block));
+ if(run.stop_reason&&!active)hints.push('结束原因：'+esc(run.stop_reason));
+ const hintsHtml=hints.map(h=>`<div class='hint warn'>${h}</div>`).join('');
+ const autoDlIn=(dlInfo&&dlInfo.auto_download_in)||0;
+ const sig=[label,state,preSync?1:0,!todo?1:0,block||'',readyOk?1:0,readyReason||'',autoDlIn,hasProg?1:0,inf.length,diskLine,hintsHtml].join('|');
+ return {kind:'dl',isCard:true,sig,headHtml:`<div class=big>${label}</div>`,subText,extraSubHtml:diskLine,btnsHtml:acts,hasProg,barPct,countsHtml,spText,inflight:inf,hintsHtml};
+}
+function dlRunPanel(st){
+ return renderTaskPanel(dlRunSpec(st));
+}
+function dlItemsTable(f){
+ if(!f.items.length)return empty('没有符合条件的项目');
+ return `<table><thead><tr><th>文件</th><th>状态</th><th>相册</th><th>拍摄日期</th><th class=r>大小</th><th>说明</th></tr></thead><tbody>${f.items.map(it=>{
+  const st=it.download_status||'pending',c=DLCOUNTS[st]||[st,''],notes=[];
+  if(it.is_live)notes.push('Live Photo');
+  if(it.local_rel)notes.push('→ '+esc(it.local_rel));
+  if(it.last_error)notes.push(`<span class=err>${esc(it.last_error)}</span>`);
+  if(st==='failed')notes.push(`<button class='btn small' data-act=dl-item-ignore data-key='${esc(it.media_key)}'>忽略</button>`);
+  if(st==='probable_dup')notes.push(`<button class='btn small' data-act=dl-item-pending data-key='${esc(it.media_key)}'>仍要下载</button><button class='btn small' data-act=dl-item-ignore data-key='${esc(it.media_key)}'>忽略</button>`);
+  if(st==='ignored')notes.push(`<button class='btn small' data-act=dl-item-pending data-key='${esc(it.media_key)}'>恢复</button>`);
+  const canThumb=it.media_key&&!/^(sha1|file):/.test(it.media_key);
+  const thumb=canThumb?`<img class=thumb data-src='/api/download/thumb?key=${enc(it.media_key)}&amp;size=sm' data-act=dl-thumb-open data-key='${esc(it.media_key)}' data-name='${esc(it.filename||it.media_key)}' onerror="this.style.display='none'">`:'';
+  return `<tr><td class=fname title='${esc(it.filename)}'><div class=fcell>${thumb}<span>${esc(it.filename)}</span></div></td><td data-label="${esc(T('状态'))}">${pill(c[0],c[1])}</td><td class=note data-label="${esc(T('相册'))}">${esc(it.remote_album||'—')}</td><td class=note data-label="${esc(T('拍摄日期'))}">${dateOf(it.taken_at)}</td><td class='r mono' data-label="${esc(T('大小'))}">${size(it.size)}</td><td class=note data-label="${esc(T('说明'))}">${notes.join(' · ')||'—'}</td></tr>`;
+ }).join('')}</tbody></table>`;
+}
+function dlPager(f){
+ const pages=Math.ceil(f.total/f.size);if(pages<=1)return '';
+ return `<div class=pager><button class=btn data-act=dl-page data-p=${f.page-1} ${f.page<=1?'disabled':''}>上一页</button><span>${f.page} / ${pages} · 共 ${num(f.total)}</span><button class=btn data-act=dl-page data-p=${f.page+1} ${f.page>=pages?'disabled':''}>下一页</button></div>`;
+}
+async function reloadDlItems(){
+ const wrap=$('#dl-items-wrap');if(!wrap)return;
+ clearThumbQueue();
+ let f;try{f=await api(`/api/download/items?status=${dl.status}&q=${enc(dl.q)}&page=${dl.page}&size=50`)}catch(e){return}
+ if($('#dl-items-wrap')===wrap){wrap.innerHTML=`${dlItemsTable(f)}${dlPager(f)}`;if(window.GM_I18N)GM_I18N.applyI18n(wrap);observeThumbs(wrap)}
+}
+async function viewDownload(main,sig){
+ const d=await api('/api/download',{signal:sig});
+ if(curView!=='download'||(sig&&sig.aborted))return;
+ dlInfo=d;
+ const s=dlInfo.summary||{},cfg=dlInfo.settings||{};
+ const f=await api(`/api/download/items?status=${dl.status}&q=${enc(dl.q)}&page=${dl.page}&size=50`,{signal:sig});
+ if(curView!=='download'||(sig&&sig.aborted))return;
+ const dlIndexH=dlIndex(),dlRunsH=runsTable(dlInfo.runs,'dl');
+ main.innerHTML=`<div class=page>
+ <div class=head><div><h1>云端下载</h1><div class=sub>把 Google Photos 里还没有的照片拉回 NAS。只写新文件，不覆盖、不删除。</div></div></div>
+ <div class=card><div id=dl-stats class=stats>${dlStats()}</div></div>
+ <div id=dl-index-wrap>${dlIndexH}</div>
+ <div id=dl-run-wrap>${dlRunPanel(dlInfo.status)}</div>
+ <div id=dl-settings-card class=card><div class=form><h2>下载设置<span class='note lock-note'></span></h2>
+ ${field('并发线程','同时下载几个文件。网络不稳时调低。',dlThreadsCtl(cfg.threads||dlInfo.threads||16,cfg.threads_max||dlInfo.threads_max||16))}
+ ${field('日期范围',`留空 = 不限；支持单边范围，按服务器时区 ${esc(dlInfo.server_tz||'Asia/Shanghai (UTC+8)')} 生效`,dateRangePicker(cfg.date_from,cfg.date_to))}
+ ${field('自动下载','云端索引完成后在允许时段内自动下载（上传优先，磁盘空间不足时自动跳过）',sw('auto_download',cfg.auto_download))}
+ ${field('下载时段',`不选 = 全天不限；支持跨午夜，按服务器时区 ${esc(dlInfo.server_tz||'Asia/Shanghai (UTC+8)')} 生效`,windowPicker('download_window',cfg.window))}
+ ${field('目录结构','下载回来的文件在「下载目录」里怎么分文件夹：按年月（2026/01）／全部平铺',`<select data-set=download_layout>${opts([['ym','按年月分文件夹'],['flat','全部放一层']],cfg.layout==='flat'?'flat':'ym')}</select>`)}
+ ${field('校验 SHA1','写入后重新计算哈希，确认文件完整',sw('download_verify_sha1',cfg.verify_sha1))}
+ ${field('最低保留空间 (GB)','目标磁盘剩余空间低于该值时自动暂停下载并告警；0 = 不限制',`<input type=number min=0 max=10000 data-set=download_min_free_gb data-num=1 value="${cfg.min_free_gb??20}">`)}
+ ${(s.provider==='go-json-index'||!s.provider)?field('云端索引路径','Google Photos 离线索引 JSON 路径；留空用默认值',`<input type=text data-set=remote_index_path value="${esc(cfg.remote_index_path)}" placeholder="${esc(cfg.remote_index_default||'默认路径')}">`):''}
+ </div></div>
+ <div class=card><div class=toolbar>${seg([['','全部'],['pending','待下载'],['done','已下载'],['failed','失败'],['probable_dup','疑似重复'],['remote_duplicate','本地已有'],['ignored','已忽略']],dl.status,'dl-filter')}<input type=search id=dl-q placeholder='搜索文件名' value='${esc(dl.q)}'></div><div id=dl-items-wrap>${dlItemsTable(f)}${dlPager(f)}</div></div>
+ <div class=card><h2>运行记录</h2><div id=dl-runs>${dlRunsH}</div></div></div>`;
+ if(window.GM_I18N)GM_I18N.applyI18n(main);
+ seedPatch($('#dl-index-wrap'),dlIndexH);seedPatch($('#dl-runs'),dlRunsH);
+ const dlRunEl=$('#dl-run-wrap');if(dlRunEl)dlRunEl._lastLang=window.GM_I18N?GM_I18N.getLang():'zh';
+ applyTransferLocks(isTransferLocked());
+ observeThumbs($('#dl-items-wrap'));
+}
+async function tickDownload(forceFull=false){
+ if(!$('#dl-run-wrap'))return;
+ if(forceFull){
+  let d;try{d=await api('/api/download')}catch(e){return}
+  if(!$('#dl-run-wrap'))return;
+  dlInfo=d;
+ }else{
+  let st;try{st=await api('/api/download/status')}catch(e){return}
+  if(!$('#dl-run-wrap'))return;
+  const wasBusy=!!(dlInfo&&((dlInfo.status&&ACTIVE.includes(dlInfo.status.state))||(dlInfo.summary&&dlInfo.summary.progress&&dlInfo.summary.progress.running)));
+  if(dlInfo){
+   if(dlInfo.summary){dlInfo.summary.counts=(st.summary&&st.summary.counts)||dlInfo.summary.counts;dlInfo.summary.last_sync=(st.summary&&st.summary.last_sync)||dlInfo.summary.last_sync;dlInfo.summary.progress=st.progress||dlInfo.summary.progress}
+   dlInfo.status=st.status;dlInfo.runs=st.runs;dlInfo.readiness=st.readiness;if('auto_download_in' in st)dlInfo.auto_download_in=st.auto_download_in;if('transfer_active' in st)dlInfo.transfer_active=st.transfer_active;
+  }
+  const nowBusy=!!((st.status&&ACTIVE.includes(st.status.state))||(st.progress&&st.progress.running));
+  if(wasBusy&&!nowBusy){
+   try{dlInfo=await api('/api/download')}catch(e){}
+   reloadDlItems();
+  }
+ }
+ if(!dlInfo||!$('#dl-run-wrap'))return;
+ patchHtml($('#dl-stats'),dlStats());
+ patchHtml($('#dl-index-wrap'),dlIndex());
+ patchTaskContainer($('#dl-run-wrap'),[dlRunSpec(dlInfo.status)]);
+ patchHtml($('#dl-runs'),runsTable(dlInfo.runs,'dl'));
+ applyTransferLocks(isTransferLocked());
+}
+
+// ---------------------------------------------------------------- 设置
+const field=(t,d,ctl)=>`<div class=item><div class=lab><div class=t>${t}</div>${d?`<div class=d>${d}</div>`:''}</div><div class=ctl-wrap>${ctl}</div></div>`;
+const sw=(k,on,dis)=>`<button type=button class='switch ${on?'on':''}' data-set=${k} data-kind=bool ${dis?'disabled':''} aria-pressed="${on?'true':'false'}" aria-label="${k}"><i></i></button>`;
+const sk=(k,val,label)=>`<input type=password data-sk=${k} placeholder="${val?`已设置，留空不变`:label}" autocomplete=new-password>`;
+function sfState(sf){
+ const p=(sf&&sf.progress)||{},ph={login:'登录群晖',folders:'读取目录',items:'同步文件',albums:'同步相册',live:'配对 Live Photo',dedupe:'比对重复',sha1:'计算哈希',reconcile:'双向核对'}[p.phase]||'同步索引';
+ if(p.running){
+  const eta=etaMain(p,true);
+  return `${pill(ph+'中','blue')} <span class='hint inline'><b>${esc(eta)}</b> · ${p.phase==='items'&&p.folders_total?num(p.folders_done)+'/'+num(p.folders_total)+' 目录 · ':''}${num(p.files)} 个文件${p.phase==='sha1'&&p.hashed?` · 哈希 ${num(p.hashed)}${p.hash_total?'/'+num(p.hash_total):''}`:''}${p.speed_bps?' · '+size(p.speed_bps)+'/s':''}${p.started_at?' · 已用 '+dur(p.started_at):''}</span>`;
+ }
+ if(p.error)return `${pill('上次同步失败','red')} <span class='hint err inline'>${esc(p.error)}</span>`;
+ const filesCnt=num((p.last&&p.last.files!=null)?p.last.files:(sf.assets||0));
+ if(sf&&sf.last_sync)return `<span class=hint>上次同步 ${when(sf.last_sync)}${sf.configured?` · 群晖相册 ${num(sf.albums||0)}`:''} · 资产 ${filesCnt}</span>`;
+ return `<span class=hint>还没有同步过</span>`;
+}
+function watchIntervalOpts(synoOn,curSec){
+ const base=synoOn
+  ?[[0,'仅手动刷新（不自动轮询）'],[30,'每 30 秒（实时）'],[300,'每 5 分钟（均衡）'],[900,'每 15 分钟（节能）'],[1800,'每 30 分钟（休眠友好）']]
+  :[[0,'仅手动刷新（不自动轮询）'],[300,'每 5 分钟（均衡）'],[900,'每 15 分钟（节能）'],[1800,'每 30 分钟（休眠友好）']];
+ const out=base.slice();
+ if(curSec>0&&!out.some(([v])=>v===curSec))out.push([curSec,curSec>=60?`每 ${Math.round(curSec/60)} 分钟`:`每 ${curSec} 秒`]);
+ return out;
+}
+async function viewSettings(main,sig){
+ const [s,ac,auth,sf,dl]=await Promise.all([api('/api/settings',{signal:sig}),api('/api/account',{signal:sig}),api('/api/auth/status',{signal:sig}),api('/api/synofoto/status',{signal:sig}).catch(()=>({configured:false,progress:{},albums:0,last_sync:null})),api('/api/download/status',{signal:sig}).catch(()=>({progress:{}}))]);
+ if(curView!=='settings'||(sig&&sig.aborted))return;
+ sfInfo=sf;authInfo=auth;
+ const jump=[['Google 账号','card-acct'],['本地图库','card-lib'],['群晖 Photos','card-syno'],['网络','card-net'],['邮件通知','card-email'],['外观与语言','card-pref'],['安全','card-safe'],['日志','card-logs']]
+  .map(([t,id])=>`<a data-act=set-jump data-target=${id}>${t}</a>`).join('');
+ window.__acctLoggedIn=!!((ac.accounts||[]).length||ac.active);
+ window.__autoUploadOn=!!s.auto_upload;
+ window.__synoEnabled=!!s.syno_enabled;
+ const rawWatchSec=(s.syno_watch_interval_sec===undefined||s.syno_watch_interval_sec===null)?(window.__synoEnabled?30:300):(Number(s.syno_watch_interval_sec)||0);
+ let watchSec=(s.syno_watch&&rawWatchSec>0)?rawWatchSec:0;
+ if(!window.__synoEnabled&&watchSec>0&&watchSec<300)watchSec=300;
+ const watchOpts=watchIntervalOpts(window.__synoEnabled,watchSec);
+ const remoteSyncMin=Number(s.remote_sync_interval_min||0);
+ const remoteSyncOpts=[[0,'仅手动刷新'],[60,'每 1 小时'],[360,'每 6 小时（推荐）'],[720,'每 12 小时'],[1440,'每 24 小时']];
+ if(remoteSyncMin>0&&!remoteSyncOpts.some(([v])=>v===remoteSyncMin))remoteSyncOpts.push([remoteSyncMin,`每 ${remoteSyncMin} 分钟`]);
+ const gpProg=(dl&&dl.progress)||{},gpBusy=!!gpProg.running||SSE_STATE.gphotosBusy;
+ const synoBusy=!!(sf&&(sf.busy||(sf.progress||{}).running));
+ const synoUser=(sf.logged_in&&(sf.account||s.syno_account))||'';
+ const sfStateH=sfState(sf);
+ const accts=(ac.accounts||[]).length?ac.accounts.map(a=>`<div class=row><span class='dot ${a.active?'green':''}'></span><div class=grow>${esc(a.email)}</div>
+ <div class=acct-acts>${a.active?'':`<button class='btn small' data-act=acct-switch data-email='${esc(a.email)}'>切换</button>`}<button class='btn small' data-act=acct-logout data-email='${esc(a.email)}'>退出</button></div></div>`).join(''):empty('还没有登录 Google 账号');
+ main.innerHTML=`<div class=page>
+ <div class=head><div><h1>设置</h1><div class=sub>改完立即生效，不需要重启。</div></div></div>
+ <div class='jumpbar no-print'>${jump}</div>
+
+ <div class='card' id=card-acct><div class=form><h2>Google 账号</h2>
+ <div class=list>${accts}${ac.error?`<div class='hint err'>${esc(ac.error)}</div>`:''}</div>
+ ${field('自动刷新云端索引','定时拉取 Google 相册增量并核对；有上传/下载任务进行中会自动顺延'+(s.auto_download&&!remoteSyncMin?' · '+pill('由「自动下载」托管（每 6 小时）','green'):''),`<select id=remote-sync-interval data-set=remote_sync_interval_min data-num=1>${opts(remoteSyncOpts.map(([v,t])=>[String(v),t]),String(remoteSyncMin))}</select>`)}
+ <div class='item end'><div class=tools><button class=btn data-act=acct-add ${(ac.accounts||[]).length?'hidden':''}>登录新账号</button><button class='btn primary' data-act=gphotos-sync id=gphotos-sync ${(!(ac.accounts||[]).length||gpBusy)?'disabled':''}>${gpBusy?(gpProg.items?`同步中（${num(gpProg.items)} 项）…`:'同步中…'):'立即同步 Google 相册索引'}</button></div></div>
+ <div id=acct-login class='login-box hidden'>
+  <div class=guide>
+   <div class=guide-head><b>获取 Google 登录凭据</b><a class='btn small' href='https://accounts.google.com/EmbeddedSetup' target=_blank rel='noopener noreferrer'>打开 Google 登录页 ↗</a></div>
+   <div class=steps>
+    <div class=step><span class=step-n>1</span><div>${(window.GM_I18N&&GM_I18N.isEn())?'Sign in with your Google account in the opened tab and click Agree.':'在打开的页面中登录要添加的 Google 账号并点「同意」。'}</div></div>
+    <div class=step><span class=step-n>2</span><div>${(window.GM_I18N&&GM_I18N.isEn())?'Press <code>F12</code> (Mac: <code>⌘⌥I</code>) → <b>Application</b> → <b>Cookies</b> → <code>https://accounts.google.com</code>, find <code>oauth_token</code> and copy its <b>Value</b> (usually starts with <code>oauth2_4/</code>).':'在当前页面按 <code>F12</code>（Mac：<code>⌘⌥I</code>）→ <b>Application（应用）</b> → <b>Cookies</b> → <code>https://accounts.google.com</code>，找到 <code>oauth_token</code> 并复制它的 <b>Value</b>（通常以 <code>oauth2_4/</code> 开头）。'}</div></div>
+    <div class=step><span class=step-n>3</span><div>${(window.GM_I18N&&GM_I18N.isEn())?'Paste below within a few minutes and click Sign In (uses your proxy settings below). You can also paste an <code>androidId=…&amp;Email=…&amp;Token=…</code> string directly.':'几分钟内粘贴到下方输入框点「登录」（会使用下方「网络」设置的代理完成验证）。也可直接粘贴 <code>androidId=…&amp;Email=…&amp;Token=…</code> 格式的凭据串。'}</div></div>
+   </div>
+  </div>
+  <div class=cred-bar>
+   <div class=cred-input><input type=password id=acct-value autocomplete=off spellcheck=false placeholder='粘贴 oauth_token（oauth2_4/...）或完整凭据串'><button type=button class='btn small' data-act=acct-eye>显示</button></div>
+   <button class=btn data-act=acct-cancel>取消</button><button class='btn primary' data-act=acct-login>登录</button>
+  </div>
+  <div id=acct-res class=res style='text-align:left;justify-content:flex-start;max-width:none'></div>
+  <div class=note>凭据由 gotohp 保存在本地配置，加密落盘（enc:v1），不写入数据库和日志；登录成功后不会自动上传。</div>
+ </div></div></div>
+
+ <div class='card' id=card-lib><div class=form><h2>本地图库 <span class='pill blue'>核心</span></h2>
+ <div class=d style='margin:-2px 0 8px'>直接读取 Docker 挂载的 /library 目录完成扫描、SHA1 去重、Live Photo 配对与上传/下载，无需群晖账号。</div>
+ ${field('自动检测变动','按下方频率检查变动，新增或修改后自动增量索引'+(s.auto_upload?' · '+pill('由「自动上传」自动托管启用','green'):''),sw('syno_watch',(s.syno_watch&&watchSec>0)||s.auto_upload))}
+ ${field('检测频率','已配群晖时走轻量 API 支持 30 秒实时探测；未配群晖时走本地目录巡检（自动不低于 5 分钟），选择较长间隔可帮助 NAS 硬盘休眠；开启「自动上传」且设有时段时，时段外自动暂停探测',`<select id=syno-watch-interval>${opts(watchOpts.map(([v,t])=>[String(v),t]),String(watchSec))}</select>`)}
+  <div class=item><div class=lab><div class=t>图库索引</div><div id=sf-state class='d state-line'>${sfStateH}</div><div class='state-line' style='margin-top:4px'><span id=lib-mode-pill class='pill ${sf.configured?'blue':''}'>${sf.configured?'群晖 API 增强':'纯本地目录扫描'}</span></div></div><div class=ctl-wrap><div class=tools><button class='btn ${((sf.progress||{}).running)?'':'hidden'}' id=sf-cancel data-act=index-cancel>取消</button><button class='btn primary' id=sf-sync data-act=syno-sync ${(!(sf.has_mounts||sf.configured)||(sf.progress||{}).running)?'disabled':''} ${(sf.has_mounts||sf.configured)?'':"title='请先在 compose.yaml 挂载 /library 图库目录'"}>${((sf.progress||{}).running)?'同步中…':(sf.configured?'立即同步群晖索引':'扫描本地图库')}</button></div></div></div>
+ </div>
+ <div class=hint>同步只更新本地索引，绝不移动或删除磁盘文件；不完整扫描不会误标为已删除。启用群晖 Photos 时会额外同步「群晖相册」（指 Synology Photos 内创建的虚拟相册，非磁盘文件夹）。</div></div>
+
+ <div class='card' id=card-syno><div class=form>
+ <div class=card-head>
+  <h2>群晖 Photos <span class=pill>可选增强</span></h2>
+  <span id=syno-status-chip class='syno-chip ${sf.logged_in?'on':''}'><span class='dot ${sf.logged_in?'green':''}'></span><span class=syno-chip-st>${sf.logged_in?'已登录':'未登录'}</span><span class='syno-chip-sep${synoUser?'':' hidden'}'></span><span class='syno-chip-u${synoUser?'':' hidden'}' data-no-i18n>${esc(synoUser)}</span></span>
+ </div>
+ <div class=d style='margin:0 0 8px'>不配置也能完整使用上传与下载；仅在需要以下 3 项增强体验时配置：① 按 NAS 相册分组上传 ② 30 秒轻量 API 变动监听（更省硬盘） ③ 群晖预生成缩略图（HEIC 预览更快）。</div>
+ ${field('启用群晖 Photos','关闭时仅使用本地目录扫描并自动将检测频率降级为最低 5 分钟；保留已填账号信息方便随时开启',sw('syno_enabled',!!s.syno_enabled,synoBusy&&!!s.syno_enabled))}
+ <div id=syno-fields class='${s.syno_enabled?'':'hidden'}' data-locked='${sf.logged_in?'1':'0'}'>
+ ${sf.logged_in?`
+  ${field('群晖地址','Photos 所在的 NAS，通常是 5000 端口',`<input type=text id=syno-url value="${esc(sf.url||s.syno_url)}" disabled>`)}
+  ${field('账号','建议单独建一个只读账号，只用于读取索引',`<input type=text id=syno-account value="${esc(sf.account||s.syno_account)}" disabled>`)}
+  ${field('密码','加密保存在本数据库；页面不回显、日志不记录',`<input type=password id=syno-password value="" placeholder="已加密保存（已锁定）" disabled>`)}
+  <div class='item syno-foot'><span class=syno-lock-note><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7.5" width="9" height="6" rx="1.8"/><path d="M5.5 7.5V5.5a2.5 2.5 0 0 1 5 0v2"/></svg><span>账号信息已锁定，注销后可修改</span></span><div class=ctl-wrap><div class=tools><button id=syno-logout-btn class='btn danger' data-act=syno-logout ${synoBusy?`disabled title='任务或索引进行中，暂不可注销群晖账号'`:''}>注销</button></div></div></div>
+ `:`
+  ${field('群晖地址','Photos 所在的 NAS，通常是 5000 端口',`<input type=text id=syno-url value="${esc(s.syno_url)}" placeholder="例如 http://192.168.1.10:5000" ${synoBusy?'disabled':''}>`)}
+  ${field('账号','建议单独建一个只读账号，只用于读取索引',`<input type=text id=syno-account value="${esc(s.syno_account)}" placeholder="Photos 账号" autocomplete=username ${synoBusy?'disabled':''}>`)}
+  ${field('密码','加密保存在本数据库；页面不回显、日志不记录',`<input type=password id=syno-password placeholder="${s.syno_password_set?'已设置，留空沿用':'密码'}" autocomplete=current-password ${synoBusy?'disabled':''}>`)}
+  ${field('两步验证码','账号开启 OTP 时填写；登录成功后自动清空',`<input type=password id=syno-otp placeholder="6 位验证码" autocomplete=one-time-code ${synoBusy?'disabled':''}>`)}
+  <div class='item end'><div class=ctl-wrap><div class=tools><button id=syno-login-btn class='btn primary' data-act=syno-login ${synoBusy?`disabled title='任务或索引进行中，暂不可登录或切换群晖账号'`:''}>登录</button></div><div id=sf-res class=res></div></div></div>
+ `}
+ </div>
+ </div></div>
+
+ <div class='card' id=card-net><div class=form><h2>网络</h2>
+ ${field('启用代理','关闭时直连，保留下面的代理地址方便随时切回',sw('proxy_enabled',s.proxy_enabled))}
+ ${field('代理地址','访问 Google 时使用，例如 http://127.0.0.1:7890；含账号密码的代理会加密保存，日志里自动打码',`<div class=ctl><input type=text data-set=proxy value="${esc(s.proxy)}" placeholder="留空 = 直连"><button class=btn data-act=test-proxy>测试</button></div><div id=proxy-res class=res></div>`)}
+ ${field('上传限速','0 = 不限；限制上传总带宽，修改后实时生效（上传中也可随时调整）',`<div class=ctl><input type=number min=0 max=500 step=1 data-set=upload_speed_limit_mb data-num=1 value="${Number(s.upload_speed_limit_mb||0)}" style="width:120px"><span class=note>MB/s</span></div>`)}
+ ${field('下载限速','0 = 不限；同时平滑下载带宽与写盘速率，修改后实时生效（下载中也可随时调整）',`<div class=ctl><input type=number min=0 max=500 step=1 data-set=download_speed_limit_mb data-num=1 value="${Number(s.download_speed_limit_mb||0)}" style="width:120px"><span class=note>MB/s</span></div>`)}
+   ${field('告警也走代理','开启代理时，邮件告警也通过同一个代理发送',sw('alerts_via_proxy',s.alerts_via_proxy))}
+ </div></div>
+
+ <div class='card' id=card-email><div class=form><h2>邮件通知</h2>
+  ${field('启用邮件','任务完成、失败或认证异常时发送邮件通知',sw('email_enabled',s.email_enabled))}
+ ${field('SMTP 服务器','例如 smtp.qq.com',`<input type=text data-set=smtp_host value="${esc(s.smtp_host)}" placeholder="smtp.qq.com">`)}
+ ${field('端口','SSL 通常是 465',`<input type=number data-set=smtp_port data-num=1 value="${Number(s.smtp_port||465)}">`)}
+ ${field('SMTP 账号','发件邮箱',`<input type=text data-set=smtp_user value="${esc(s.smtp_user)}" placeholder="you@example.com">`)}
+ ${field('SMTP 密码','授权码，加密保存',`<div class=ctl>${sk('smtp_secret',s.smtp_secret_set,'授权码')}${s.smtp_secret_set?`<button class='btn small' data-act=sk-clear data-key=smtp_secret>清除</button>`:''}</div>`)}
+ ${field('收件人','多个用逗号分隔',`<input type=text data-set=smtp_to value="${esc(s.smtp_to)}" placeholder="you@example.com">`)}
+ ${field('免打扰时段','留空 = 不限制；例如 23:00-08:00（关键认证失败仍会发送）',`<input type=text data-set=quiet_hours value="${esc(s.quiet_hours)}" placeholder="23:00-08:00">`)}
+ <div class='item end'><div class=ctl-wrap><div class=tools><button class=btn data-act=test-alert data-ch=email>测试邮件</button></div><div id=email-res class=res></div></div></div>
+ </div></div>
+
+ <div class='card' id=card-pref><div class=form><h2>外观与语言</h2>
+ ${field('外观主题','支持跟随系统自动切换，或手动固定为浅色／深色模式',`<div class=seg>${[['auto','跟随系统'],['light','浅色'],['dark','深色']].map(([v,l])=>`<button type=button class='${getTheme()===v?'on':''}' data-act=set-theme data-v='${v}'>${l}</button>`).join('')}</div>`)}
+ ${field('界面语言','根据浏览器自动选择默认语言；可随时切换中文或英文',`<div class=seg data-no-i18n=1><button type=button class='${(!window.GM_I18N||!GM_I18N.isEn())?'on':''}' data-act=set-lang data-lang=zh>中文</button><button type=button class='${(window.GM_I18N&&GM_I18N.isEn())?'on':''}' data-act=set-lang data-lang=en>English</button></div>`)}
+ </div></div>
+
+ <div class='card' id=card-safe><div class=form><h2>安全</h2>
+ ${field('页面访问密码',auth.managed_by_env?'由环境变量管理，页面不能修改':auth.enabled?(auth.password_set?'已启用':'未设置'):'未启用登录保护',auth.managed_by_env?pill('环境变量',''):`<button class=btn data-act=pw-open>${auth.password_set?'修改密码':'设置密码'}</button>`)}
+ ${auth.enabled&&auth.logged_in?`<div class='item end'><button class=btn data-act=web-logout>退出登录</button></div>`:''}
+ ${field('恢复初始设置','将页面设置恢复为默认值；不影响照片索引、上传记录、Google 账号和登录密码',`<button class='btn danger' data-act=settings-reset>恢复初始设置</button>`)}
+ ${field('初始化容器','清空所有配置、照片索引、上传/下载记录、日志、Google 账号与网页登录密码，回到首次启动状态；绝不改动或删除 NAS 磁盘上的任何照片文件',`<button class='btn danger' data-act=factory-reset>初始化容器</button>`)}
+ </div>
+ <div id=pw-box class='login-box hidden'>
+  ${auth.password_set?`<input type=password id=pw-cur placeholder='当前密码' autocomplete=current-password>`:''}
+  <input type=password id=pw-new placeholder='新密码（至少 6 位）' autocomplete=new-password>
+  <input type=password id=pw-new2 placeholder='再输入一次' autocomplete=new-password>
+  <div class=tools><button class='btn primary' data-act=pw-change>保存密码</button></div>
+ </div></div>
+
+ <div class=card><h2>运行环境<span class=note> · 只读，来自环境变量</span></h2><div class=list>
+ ${srow('图库根目录',`<span class=mono>${esc(s.env.library_root||'—')}</span>`,'')}
+ ${(()=>{const ms=s.env.mounts||[],ro=ms.filter(m=>m.read_only).length;return srow('图库只读核验',ms.length?`${ro}/${ms.length} 个挂载目录只读`:'未检测到挂载目录',ms.length&&ro===ms.length?'green':'orange')})()}
+ ${srow('下载目录',`<span class=mono>${esc(s.env.download_mount||s.env.download_dir||'—')}</span>`,'')}
+ ${(()=>{const d=s.env.download_disk;return d&&d.available?srow('下载磁盘空间',`剩余 ${size(d.free_bytes)} / ${size(d.total_bytes)}${d.min_free_gb?` · 保护阈值 ${d.min_free_gb} GB`:''}${!d.writable?' · 不可写':''}`,(!d.writable||d.low_space)?'red':'green'):''})()}
+ ${s.env.remote_index_file?srow('云端索引文件',`<span class=mono>${esc(s.env.remote_index_file)}</span>`,''):''}
+ </div></div>
+
+ <div class='card' id=card-logs><div class=run-top style='margin-bottom:10px'><h2 style='margin:0'>日志</h2><div class=tools>
+ ${seg([['','全部'],['info','信息'],['warning','警告'],['error','错误']],lg.level,'lg-level')}
+ <select id=lg-src style='width:auto'>${opts([['','全部来源'],['upload','上传'],['download','下载'],['synofoto','群晖'],['gphotos','云端'],['gotohp','gotohp'],['system','系统']],lg.source)}</select>
+ <input type=search id=lg-q placeholder='搜索日志' value='${esc(lg.q)}' style='width:150px'>
+ <button class=btn data-act=lg-refresh>刷新</button><button class=btn data-act=lg-export>导出</button><button class='btn danger' data-act=lg-clear>清空</button></div></div>
+ <div id=lg-run-chip class=hint></div>
+ <div id=log-list class=logs><div class=empty>加载中…</div></div>
+ <div id=log-pager></div></div>
+ </div>`;
+ if(window.GM_I18N)GM_I18N.applyI18n(main);
+ seedPatch($('#sf-state'),sfStateH);
+ await loadLogs(true);
+}
+function syncSynoLockUI(busy){
+ const b=!!busy;
+ const fields=$('#syno-fields'),locked=!!(fields&&fields.dataset.locked==='1');
+ const li=$('#syno-login-btn'),loggingIn=!!(li&&li.dataset.loggingIn==='1');
+ ['#syno-url','#syno-account','#syno-password','#syno-otp'].forEach(sel=>{
+  const el=$(sel);if(el)el.disabled=locked||b||loggingIn;
+ });
+ const en=$('[data-set=syno_enabled]');
+ if(en){const on=en.classList.contains('on');en.disabled=b&&on;en.title=(b&&on)?T('任务或索引进行中，暂不可关闭群晖 Photos'):'';}
+ const lo=$('#syno-logout-btn');
+ if(lo){lo.disabled=b;lo.title=b?T('任务或索引进行中，暂不可注销群晖账号'):'';}
+ if(li&&!loggingIn){li.disabled=b;li.title=b?T('任务或索引进行中，暂不可登录或切换群晖账号'):'';}
+}
+async function tickSettings(){
+ if(!$('#sf-state'))return;
+ let sf,dl;try{[sf,dl]=await Promise.all([api('/api/synofoto/status'),api('/api/download/status').catch(()=>null)])}catch(e){return}
+ sfInfo=sf;
+ if(!$('#sf-state'))return;
+ patchHtml($('#sf-state'),sfState(sf));
+ const b=$('#sf-sync'),sfProg=maskProg((sf&&sf.progress)||{},'indexCancelUntil'),running=!!sfProg.running,hasMounts=!!(sf&&(sf.has_mounts||sf.configured));
+ if(b){b.disabled=running||!hasMounts;b.title=T(hasMounts?'':'请先在 compose.yaml 挂载 /library 图库目录');b.textContent=T(running?'同步中…':(sf.configured?'立即同步群晖索引':'扫描本地图库'))}
+ const scBtn=$('#sf-cancel');if(scBtn)scBtn.classList.toggle('hidden',!running);
+ const mp=$('#lib-mode-pill');
+ if(mp){mp.className='pill '+(sf.configured?'blue':'');mp.textContent=T(sf.configured?'群晖 API 增强':'纯本地目录扫描')}
+ const sc=$('#syno-status-chip');
+ if(sc){
+  const on=!!sf.logged_in,u=(on&&sf.account)?sf.account:'';
+  sc.className='syno-chip'+(on?' on':'');
+  const dot=sc.querySelector('.dot'),st=sc.querySelector('.syno-chip-st'),sep=sc.querySelector('.syno-chip-sep'),ue=sc.querySelector('.syno-chip-u');
+  if(dot)dot.className='dot'+(on?' green':'');
+  if(st)st.textContent=T(on?'已登录':'未登录');
+  if(sep)sep.classList.toggle('hidden',!u);
+  if(ue){ue.textContent=u;ue.classList.toggle('hidden',!u)}
+ }
+ syncSynoLockUI(!!(sf&&(sf.busy||running)));
+ const gp=$('#gphotos-sync'),gpProg=maskProg((dl&&dl.progress)||{},'remoteCancelUntil'),gpRun=!!gpProg.running;
+ syncGphotosBusy(gpRun);
+ if(gp){const active=gpRun||SSE_STATE.gphotosBusy;gp.disabled=!window.__acctLoggedIn||active;gp.textContent=T(active?(gpProg.items?`同步中（${num(gpProg.items)} 项）…`:'同步中…'):'立即同步 Google 相册索引')}
+}
+
+// ---------------------------------------------------------------- 日志
+function logRow(r){
+ const lv=LV[r.level]||[r.level,''],open=lg.open.has(r.id);
+ const data=r.data?`<div class=data>${esc(typeof r.data==='string'?r.data:JSON.stringify(r.data,null,2))}</div>`:'';
+ return `<div class='log ${esc(r.level)} ${open?'open':''}' data-act=log-toggle data-id=${r.id}><span class=ts>${when(r.ts)}</span>${pill(lv[0],lv[1])}<span class=src>${esc(SRC[r.source]||r.source)}</span>
+ <span class=msg>${esc(r.message)}${r.run_id?` <a data-act=run-logs data-id=${r.run_id} data-src=${esc(r.source==='download'?'download':'upload')}>#${r.run_id}</a>`:''}</span>${data}</div>`;
+}
+function renderLogs(){
+ const el=$('#log-list');if(!el)return;
+ el.innerHTML=lg.rows.length?lg.rows.map(logRow).join(''):empty(lg.run?`运行 #${lg.run} 没有日志`:'没有日志');
+ if(window.GM_I18N)GM_I18N.applyI18n(el);
+ const pg=$('#log-pager');
+ if(pg){
+  if(lg.pages>1||lg.total>=lg.max_rows){
+   pg.innerHTML=`<div class=pager>${lg.pages>1?`<button class=btn data-act=lg-page data-p=${lg.page-1} ${lg.page<=1?'disabled':''}>上一页</button>`:''}<span>第 ${lg.page} / ${lg.pages} 页 · 共 ${num(lg.total)} 条${lg.total>=lg.max_rows?`（最多显示 ${num(lg.max_rows)} 条）`:''}</span>${lg.pages>1?`<button class=btn data-act=lg-page data-p=${lg.page+1} ${lg.page>=lg.pages?'disabled':''}>下一页</button>`:''}</div>`;
+   if(window.GM_I18N)GM_I18N.applyI18n(pg);
+  }else{
+   pg.innerHTML='';
+  }
+ }
+ const c=$('#lg-run-chip');if(c){c.innerHTML=lg.run?`只看${lg.source==='download'?'下载':lg.source==='upload'?'上传':''}运行 #${lg.run} <button class='btn small' data-act=lg-clear-run>清除筛选</button>`:'';if(window.GM_I18N)GM_I18N.applyI18n(c)}
+ const sEl=$('#lg-src');if(sEl)sEl.value=lg.source||'';
+}
+async function loadLogs(reset){
+ if(reset){lg.page=1;lg.rows=[];lg.total=0;lg.pages=1}
+ const el=$('#log-list');if(!el)return;
+ const qs=new URLSearchParams({page:lg.page,size:lg.size,level:lg.level,q:lg.q});
+ if(lg.source)qs.set('source',lg.source);
+ if(lg.run)qs.set('run_id',lg.run);
+ let res;try{res=await api('/api/logs?'+qs)}catch(e){toast(e.message,true);return}
+ lg.rows=res.items||[];
+ lg.total=Number(res.total||0);
+ lg.page=Number(res.page||1);
+ lg.pages=Number(res.pages||1);
+ lg.max_rows=Number(res.max_rows||500);
+ renderLogs();
+}
+
+// ---------------------------------------------------------------- 弹窗
+let askResolve=null;
+function syncScrollLock(){
+ const m=$('#modal'),a=$('#auth');
+ const open=!!((m&&!m.classList.contains('hidden'))||(a&&!a.classList.contains('hidden')));
+ document.body.classList.toggle('modal-open',open);
+}
+function openModal(html,cls){
+ const m=$('#modal');m.innerHTML=`<div class='modal-card ${cls||''}'>${html}</div>`;
+ if(window.GM_I18N)GM_I18N.applyI18n(m);
+ m.classList.remove('hidden');
+ syncScrollLock();
+ m.onclick=e=>{if(e.target===m)closeModal()};
+}
+function closeModal(){
+ const m=$('#modal');if(!m||m.classList.contains('hidden'))return;
+ m.classList.add('hidden');m.innerHTML='';
+ syncScrollLock();
+ if(askResolve){const f=askResolve;askResolve=null;f(false)}
+}
+function ask(text,ok,danger){
+ return new Promise(res=>{
+  askResolve=res;
+  openModal(`<h2>${esc(text)}</h2><div class='tools' style='justify-content:flex-end;margin-top:18px'><button class=btn data-act=ask-no>取消</button><button class='btn ${danger?'danger':'primary'}' data-act=ask-yes>${esc(ok||'确定')}</button></div>`);
+ });
+}
+const openImage=(rel,syno)=>openModal(`<img class=preview src='${syno?`/api/synofoto/thumb?id=${Number(syno)||0}&amp;size=xl`:`/api/library/thumb?rel=${enc(rel)}`}' data-rel='${esc(rel)}' data-syno='${esc(syno||'')}' onerror="if(this.dataset.syno){this.dataset.syno='';this.src='/api/library/thumb?rel='+encodeURIComponent(this.dataset.rel)}" alt=''><div class=note>${esc(rel)}</div>`,'img-card');
+const openRemoteImage=(key,name)=>openModal(`<img class=preview src='/api/download/thumb?key=${enc(key)}&amp;size=xl' onerror="this.alt='无法加载预览'" alt=''><div class=note>${esc(name||key)}</div>`,'img-card');
+
+async function withBtn(el,fn){
+ if(!el)return fn();
+ if(el.dataset.busy)return;
+ el.dataset.busy='1';const html=el.innerHTML;el.disabled=true;el.innerHTML=T('处理中…');
+ try{return await fn()}finally{if(el.isConnected){el.disabled=false;el.innerHTML=html}delete el.dataset.busy}
+}
+async function showFailures(kind,id){
+ let rows;try{rows=await api(`/api/${kind==='up'?'upload':'download'}/runs/${id}/failures`)}catch(e){toast(e.message,true);return}
+ const body=rows.length?`<table><thead><tr><th>项目</th><th>错误</th><th class=r>次数</th></tr></thead><tbody>${rows.map(r=>`<tr><td class=fname>${esc(kind==='up'?(r.paths||[]).join('、'):(r.filename||r.media_key))}</td><td class=note data-label="${esc(T('错误'))}">${esc(r.error)}${r.error_class?` <span class=note>${esc(r.error_class)}</span>`:''}</td><td class=r data-label="${esc(T('次数'))}">${num(r.attempts)}</td></tr>`).join('')}</tbody></table>`:empty('没有失败项');
+ openModal(`<h2>运行 #${id} 的失败项</h2>${body}<div class='tools' style='justify-content:flex-end;margin-top:14px'><button class=btn data-act=modal-close>关闭</button></div>`);
+}
+
+// ---------------------------------------------------------------- 操作
+let scopeBatch=[],scopeTimer=0,scopeFlushing=null;
+async function flushScopeBatch(){
+ clearTimeout(scopeTimer);scopeTimer=0;
+ if(scopeFlushing)await scopeFlushing;
+ if(!scopeBatch.length)return;
+ const todo=scopeBatch.slice();scopeBatch=[];
+ scopeFlushing=(async()=>{
+  let needRehash=false;
+  for(const item of todo){
+   const r=await act(()=>api('/api/library/upload-scope',{body:item}));
+   if(r&&r.rehash_triggered)needRehash=true;
+  }
+  if(needRehash)toast('正在补算索引…');
+  if(curView==='upload'){
+   refreshUploadLib();
+  }else if(curView==='overview'){
+   try{
+    const d=await api('/api/overview');
+    if(curView==='overview'){
+     if(!ovInfo||!$('#ov-hero')){
+      await viewOverview($('#main'));
+     }else{
+      ovInfo=d;
+      const sc=d.syno||{},dlP=(d.download&&d.download.progress)||{},u=d.upload||{},dlRun=(d.download&&d.download.status)||{};
+      const configured=!!(sfInfo&&sfInfo.configured&&d.mounts&&d.mounts.length);
+      patchHtml($('#ov-pipe'),ovPipeHtml(d,sfInfo,sc,dlP));
+      patchHtml($('#ov-hero'),ovHeroHtml(d,configured));
+      patchHtml($('#ov-mounts'),ovMountsHtml(d));
+      patchHtml($('#ov-tasks'),ovTasksHtml(d,u,dlRun));
+      patchHtml($('#ov-status'),ovStatusHtml(d,sfInfo,sc,u,dlRun));
+     }
+    }
+   }catch(_){}
+  }
+  sideTick();
+ })();
+ try{await scopeFlushing}finally{scopeFlushing=null}
+}
+const A={
+ 'set-theme'(el){
+  applyTheme(el.dataset.v||'auto');
+  toast('已切换主题');
+ },
+ 'set-lang'(el){
+  const lang=el.dataset.lang||el.dataset.v||'zh';
+  if(window.GM_I18N)GM_I18N.setLang(lang);
+  syncLangUI();
+  if(window.GM_I18N){
+   GM_I18N.applyI18n($('#main'));
+   GM_I18N.applyI18n($('#modal'));
+  }
+ },
+ async scope(el){
+  const path=el.dataset.path||'',on=el.dataset.on==='1';
+  if(isTransferLocked()){toast('上传或下载进行中，暂不可修改上传目录',true);return}
+  if(on&&libDownloadMount&&(path===libDownloadMount||path.startsWith(libDownloadMount+'/'))){
+   if(!await ask(`「${libDownloadMount}」是云端下载目录，里面的照片来自 Google 相册。勾选上传可能导致重复上传或回环，确定要纳入上传吗？`,'仍要勾选',1))return;
+  }
+  if(on&&!path&&libDownloadMount&&libDownloadExcluded){
+   if(!await ask(`勾选「整个图库」会同时包含云端下载目录「${libDownloadMount}」，可能导致重复上传，确定继续吗？`,'仍要勾选',1))return;
+  }
+  if(!on&&!path&&!await ask('整个图库都不上传？之后可以在上传页重新勾选。','全部不上传',1))return;
+  el.classList.remove('on','off','partial');el.classList.add(on?'on':'off');el.dataset.on=on?'0':'1';
+  scopeBatch=scopeBatch.filter(x=>x.path!==path);
+  scopeBatch.push({path,on});
+  clearTimeout(scopeTimer);
+  toast('已记录范围变更…');
+  scopeTimer=setTimeout(()=>{flushScopeBatch().catch(()=>{})},1500);
+ },
+ async 'pipe-sync'(el){
+  const scope=el.dataset.scope||'both';
+  if(scope==='both'||scope==='syno')SSE_STATE.indexCancelUntil=0;
+  if(scope==='both'||scope==='remote')SSE_STATE.remoteCancelUntil=0;
+  SSE_STATE.refreshBusy=true;
+  const wrap=el.closest('.refresh-act');if(wrap)wrap.classList.add('busy');
+  if(curView==='overview')tickOverview();
+  const r=await act(()=>api('/api/pipeline/sync',{body:{scope}}));
+  if(!r){
+   SSE_STATE.refreshBusy=false;clearTimeout(SSE_STATE.refreshTimer);
+   const w=document.querySelector('.refresh-act');if(w)w.classList.remove('busy');
+   return;
+  }
+  if(r&&r.remote_skipped){
+   toast('已刷新本地图库；未登录 Google 账号，云端索引未刷新',true);
+  }else{
+   toast(scope==='remote'?'已开始刷新云端':scope==='syno'?'已开始刷新群晖':'已开始刷新索引');
+  }
+  if(curView==='overview')tickOverview();
+  clearTimeout(SSE_STATE.refreshTimer);
+  SSE_STATE.refreshTimer=setTimeout(()=>{SSE_STATE.refreshBusy=false;refreshLiveViews()},1500);
+ },
+ 'lib-go'(el){lib.path=el.dataset.path||'';lib.page=1;refreshUploadLib()},
+ 'lib-filter'(el){lib.status=el.dataset.v;lib.page=1;$$('[data-act=lib-filter]').forEach(b=>b.classList.toggle('on',b.dataset.v===lib.status));refreshLibFiles()},
+ 'lib-page'(el){lib.page=Number(el.dataset.p)||1;refreshLibFiles()},
+ async 'asset-retry'(el){if(await act(()=>api(`/api/assets/${el.dataset.id}/status`,{body:{status:'pending'}}),'已恢复待传'))refreshUploadLib()},
+ async 'asset-ignore'(el){if(await act(()=>api(`/api/assets/${el.dataset.id}/status`,{body:{status:'ignored'}}),'已忽略'))refreshUploadLib()},
+ 'thumb-open'(el){openImage(el.dataset.rel,el.dataset.syno)},
+ 'dl-thumb-open'(el){openRemoteImage(el.dataset.key,el.dataset.name)},
+ async 'syno-login'(el){
+  const box=$('#sf-res');
+  const urlInp=$('#syno-url'),accInp=$('#syno-account'),pwInp=$('#syno-password'),otpInp=$('#syno-otp');
+  const payload={
+   url:urlInp?urlInp.value.trim():'',
+   account:accInp?accInp.value.trim():'',
+   password:pwInp?pwInp.value:'',
+   otp:otpInp?otpInp.value.trim():'',
+   shared:false
+  };
+  if(!payload.url||!payload.account){
+   if(box){box.className='res bad';box.innerHTML=pill('登录失败','red')+' '+esc(T('请先填写群晖地址和账号'));}
+   toast('请先填写群晖地址和账号',true);
+   return;
+  }
+  const origHtml=el?el.innerHTML:'';
+  if(el){el.dataset.loggingIn='1';el.disabled=true;el.textContent=T('登录中…')}
+  syncSynoLockUI(true);
+  let r;
+  try{r=await api('/api/synofoto/login',{body:payload})}catch(e){r={ok:false,error:e.message}}
+  if(el&&el.isConnected){delete el.dataset.loggingIn;el.innerHTML=origHtml}
+  syncSynoLockUI(!!(sfInfo&&(sfInfo.busy||(sfInfo.progress||{}).running)));
+  if(r&&r.ok){
+   toast('群晖 Photos 登录成功');
+   route();
+   return;
+  }
+  if(box&&box.isConnected){
+   box.className='res bad';
+   const steps=(r.steps||[]).map(s=>`${s.name} ${s.ok?'✓':'✗'} ${num(s.ms)} ms`).join(' · ');
+   const txt=(steps?steps+' · ':'')+(r.error||'登录失败');
+   box.innerHTML=pill('连接失败','red')+' '+esc(txt);
+   if(window.GM_I18N)GM_I18N.applyI18n(box);
+  }
+  toast((r&&r.error)||'群晖登录失败',true);
+ },
+ async 'syno-logout'(el){
+  if(!await ask('确定注销当前群晖 Photos 账号？注销后将切换为本地目录扫描模式。','注销',1))return;
+  if(!await withBtn(el,()=>api('/api/synofoto/logout',{method:'POST'})))return;
+  toast('已注销群晖账号');
+  route();
+ },
+ async 'syno-sync'(el){
+  SSE_STATE.indexCancelUntil=0;
+  if(!await withBtn(el,()=>api('/api/synofoto/sync',{method:'POST'})))return;
+  toast('已开始同步索引');
+  if(curView==='settings')tickSettings();
+  else if(curView==='overview')tickOverview();
+  else if(curView==='upload'){libSyncing=true;const b=$('#lib-sync');if(b){b.disabled=true;b.textContent=T('同步中…')}const lc=$('#lib-cancel');if(lc)lc.classList.remove('hidden')}
+ },
+ 'index-cancel'(el){
+  SSE_STATE.indexCancelUntil=Date.now()+4000;
+  SSE_STATE.refreshBusy=false;clearTimeout(SSE_STATE.refreshTimer);
+  const w=document.querySelector('.refresh-act');if(w)w.classList.remove('busy');
+  const card=el.closest('.prog-tip');if(card)card.remove();
+  const scBtn=$('#sf-cancel');if(scBtn)scBtn.classList.add('hidden');
+  const lc=$('#lib-cancel');if(lc)lc.classList.add('hidden');
+  const b=$('#sf-sync');if(b){b.disabled=false;b.textContent=T((sfInfo&&sfInfo.configured)?'立即同步群晖索引':'扫描本地图库')}
+  const lb=$('#lib-sync');if(lb){lb.disabled=false;lb.textContent=T((sfInfo&&sfInfo.configured)?'同步群晖索引':'扫描本地图库')}
+  libSyncing=false;
+  toast('已取消索引扫描');
+  api('/api/index/cancel',{method:'POST'}).then(()=>{
+   if(curView==='overview')tickOverview();
+   else if(curView==='settings')tickSettings();
+  }).catch(e=>{toast(e.message||'取消失败',true)});
+ },
+ 'gphotos-cancel'(el){
+  SSE_STATE.remoteCancelUntil=Date.now()+4000;
+  SSE_STATE.refreshBusy=false;clearTimeout(SSE_STATE.refreshTimer);
+  const w=document.querySelector('.refresh-act');if(w)w.classList.remove('busy');
+  SSE_STATE.gphotosBusy=false;SSE_STATE.gphotosSeenRun=false;SSE_STATE.gphotosBusyUntil=0;
+  const card=el.closest('.prog-tip');if(card)card.remove();
+  toast('已取消云端索引同步');
+  api('/api/gphotos/cancel',{method:'POST'}).then(()=>{
+   if(curView==='overview')tickOverview();
+   else if(curView==='settings')tickSettings();
+   else if(curView==='download')tickDownload();
+  }).catch(e=>{toast(e.message||'取消失败',true)});
+ },
+ async 'sk-clear'(el){
+  const key=el.dataset.key;
+  const msgs={syno_otp:'清除已保存的两步验证码？验证码只用一次，登录成功后应清除。',smtp_secret:'清除已保存的邮箱授权码？'};
+  if(!await ask(msgs[key]||'清除这项密钥？','清除',1))return;
+  if(await act(()=>put({[key]:''}),'已清除'))route();
+ },
+ async 'up-start'(el){
+  const mode=el.dataset.mode||'simulate';
+  if(isTransferLocked()){applyTransferLocks(true);return}
+  if(!await withBtn(el,()=>api('/api/upload/start',{body:{mode}})))return;
+  applyTransferLocks(true);
+  toast(mode==='real'?'已开始上传':'已开始模拟上传');curView==='overview'?tickOverview():tickUpload();
+ },
+ async 'up-pause'(el){if(await withBtn(el,()=>api('/api/upload/pause',{method:'POST'})))toast('已暂停');curView==='overview'?tickOverview():tickUpload()},
+ async 'up-resume'(el){if(await withBtn(el,()=>api('/api/upload/resume',{method:'POST'})))toast('已继续');curView==='overview'?tickOverview():tickUpload()},
+ async 'up-stop'(el){if(!await ask('停止当前上传？已经传完的不会回滚。','停止',1))return;if(await withBtn(el,()=>api('/api/upload/stop',{method:'POST'})))toast('正在停止');curView==='overview'?tickOverview():tickUpload()},
+ async 'up-threads'(el){
+  const v=Number(el.dataset.v);
+  const max=(upInfo&&upInfo.threads_max)||16;
+  if(!(v>=1&&v<=max))return;
+  if(!await act(()=>put({threads:v}),`并发线程 ${v}`))return;
+  if(upInfo){upInfo.threads=v;if(upInfo.status)upInfo.status.threads=v}
+  const ctl=$('#up-threads-ctl');if(ctl)ctl.outerHTML=upThreadsCtl(v,max);
+  if(upInfo&&$('#up-run'))patchTaskContainer($('#up-run'),[upRunSpec(upInfo.status)]);
+  applyTransferLocks(isTransferLocked());
+ },
+ async 'up-retry'(el){if(isTransferLocked()){toast('已有上传或下载任务在进行中',true);return}if(await withBtn(el,()=>api('/api/upload/retry-failed',{body:{mode:'real'}})))toast('已开始重试');curView==='overview'?tickOverview():tickUpload()},
+ 'up-failures'(el){showFailures('up',el.dataset.id)},
+ async 'win-clear'(el){
+  if(isTransferLocked()){toast('上传或下载进行中，暂不可修改设置',true);return}
+  const wrap=el.closest('.win-picker');
+  const key=el.dataset.key||(wrap&&wrap.dataset.win);if(!key)return;
+  if(wrap){wrap.querySelectorAll('input[type=time]').forEach(inp=>{inp.value=''})}
+  el.classList.add('hidden');
+  const hint=document.querySelector(`[data-win-hint="${key}"]`);if(hint)hint.classList.add('hidden');
+  if(await act(()=>put({[key]:''}),'已设为全天不限')===null)route();
+ },
+ async 'date-clear'(el){
+  if(isTransferLocked()){toast('上传或下载进行中，暂不可修改设置',true);return}
+  const wrap=el.closest('.date-picker');
+  if(wrap){
+   const f=wrap.querySelector('[data-set=download_date_from]'),t=wrap.querySelector('[data-set=download_date_to]');
+   if(f){f.value='';f.removeAttribute('max')}
+   if(t){t.value='';t.removeAttribute('min')}
+  }
+  el.classList.add('hidden');
+  const hint=document.querySelector('[data-date-hint]');if(hint)hint.classList.add('hidden');
+  if(await act(()=>put({download_date_from:'',download_date_to:''}),'已清除日期范围')===null){route();return}
+  tickDownload(true);
+ },
+ async 'dl-refresh'(el){
+  SSE_STATE.remoteCancelUntil=0;
+  if(!await withBtn(el,()=>api('/api/download/refresh-index',{method:'POST'})))return;
+  toast('已开始刷新索引');curView==='overview'?tickOverview():tickDownload();
+ },
+ async 'dl-start'(el){
+  const mode=el.dataset.mode||'simulate';
+  if(isTransferLocked()){toast('已有上传或下载任务在进行中',true);return}
+  if(!await withBtn(el,()=>api('/api/download/start',{body:{mode}})))return;
+  applyTransferLocks(true);
+  toast(mode==='real'?'已开始真实下载':'已开始模拟下载');curView==='overview'?tickOverview():tickDownload();
+ },
+ async 'dl-pause'(el){if(await withBtn(el,()=>api('/api/download/pause',{method:'POST'})))toast('已暂停');curView==='overview'?tickOverview():tickDownload()},
+ async 'dl-resume'(el){if(await withBtn(el,()=>api('/api/download/resume',{method:'POST'})))toast('已继续');curView==='overview'?tickOverview():tickDownload()},
+ async 'dl-stop'(el){if(!await ask('停止当前下载？已经写入的文件会保留。','停止',1))return;if(await withBtn(el,()=>api('/api/download/stop',{method:'POST'})))toast('正在停止');curView==='overview'?tickOverview():tickDownload()},
+ async 'dl-threads'(el){
+  const v=Number(el.dataset.v);
+  const max=(dlInfo&&dlInfo.threads_max)||16;
+  if(!(v>=1&&v<=max))return;
+  if(!await act(()=>put({download_threads:v}),`并发线程 ${v}`))return;
+  if(dlInfo){dlInfo.threads=v;if(dlInfo.settings)dlInfo.settings.threads=v;if(dlInfo.status)dlInfo.status.threads=v}
+  const ctl=$('#dl-threads-ctl');if(ctl)ctl.outerHTML=dlThreadsCtl(v,max);
+  if(dlInfo&&$('#dl-run-wrap'))patchTaskContainer($('#dl-run-wrap'),[dlRunSpec(dlInfo.status)]);
+  applyTransferLocks(isTransferLocked());
+ },
+ async 'dl-retry'(el){if(isTransferLocked()){toast('已有上传或下载任务在进行中',true);return}if(await withBtn(el,()=>api('/api/download/retry-failed',{body:{mode:'real'}})))toast('已开始重试');curView==='overview'?tickOverview():tickDownload()},
+ 'dl-filter'(el){dl.status=el.dataset.v;dl.page=1;$$('[data-act=dl-filter]').forEach(b=>b.classList.toggle('on',b.dataset.v===dl.status));reloadDlItems()},
+ 'dl-page'(el){dl.page=Number(el.dataset.p)||1;reloadDlItems()},
+ async 'dl-item-ignore'(el){
+  if(await act(()=>api(`/api/download/items/${enc(el.dataset.key)}/status`,{body:{status:'ignored'}}),'已忽略')){reloadDlItems();tickDownload()}
+ },
+ async 'dl-item-pending'(el){
+  if(await act(()=>api(`/api/download/items/${enc(el.dataset.key)}/status`,{body:{status:'pending'}}),'已恢复')){reloadDlItems();tickDownload()}
+ },
+ 'dl-failures'(el){showFailures('dl',el.dataset.id)},
+ 'run-logs'(el){
+  lg.run=Number(el.dataset.id)||0;lg.source=el.dataset.src||'';lg.level='';lg.q='';lg.rows=[];lg.open.clear();
+  closeModal();
+  if(curView==='settings'){route().then(()=>$('#card-logs')?.scrollIntoView({behavior:'smooth',block:'start'}))}
+  else{location.hash='#settings';setTimeout(()=>$('#card-logs')?.scrollIntoView({behavior:'smooth',block:'start'}),200)}
+ },
+ 'jump-logs'(){
+  location.hash='#settings';
+  setTimeout(()=>$('#card-logs')?.scrollIntoView({behavior:'smooth',block:'start'}),200);
+ },
+ 'lg-level'(el){lg.level=el.dataset.v||'';$$('[data-act=lg-level]').forEach(b=>b.classList.toggle('on',b.dataset.v===lg.level));loadLogs(true)},
+ 'lg-clear-run'(){lg.run=0;lg.source='';loadLogs(true)},
+ 'lg-refresh'(){loadLogs(true)},
+ async 'lg-clear'(){
+  if(!await ask('清空所有日志记录？已运行的任务记录和文件状态不受影响。','清空日志',1))return;
+  if(await act(()=>api('/api/logs/clear',{method:'POST'}),'已清空日志')){lg.open.clear();loadLogs(true)}
+ },
+ 'lg-export'(){
+  const qs=new URLSearchParams({level:lg.level,q:lg.q});
+  if(lg.source)qs.set('source',lg.source);
+  if(lg.run)qs.set('run_id',lg.run);
+  location.href='/api/logs/export?'+qs;
+ },
+ 'lg-page'(el){lg.page=Number(el.dataset.p)||1;loadLogs(false)},
+ 'log-toggle'(el){const id=Number(el.dataset.id);lg.open.has(id)?lg.open.delete(id):lg.open.add(id);renderLogs()},
+ 'modal-close'(){closeModal()},
+ 'ask-no'(){closeModal()},
+ 'ask-yes'(){const f=askResolve;askResolve=null;const m=$('#modal');if(m){m.classList.add('hidden');m.innerHTML=''}syncScrollLock();if(f)f(true)},
+ 'acct-add'(){if(window.__acctLoggedIn)return toast('只允许一个 Google 账号，请先退出',true);const b=$('#acct-login'),res=$('#acct-res');if(res){res.className='res';res.textContent=''}if(b){b.classList.remove('hidden');$('#acct-value').focus()}},
+ 'set-jump'(el){const t=$(('#')+el.dataset.target);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})},
+ 'acct-cancel'(){if(acctLoginAbort){acctLoginAbort.abort();acctLoginAbort=null}const b=$('#acct-login'),v=$('#acct-value'),e=$('[data-act=acct-eye]'),res=$('#acct-res'),btn=$('[data-act=acct-login]');if(b)b.classList.add('hidden');if(v){v.value='';v.type='password';v.disabled=false}if(e)e.textContent=T('显示');if(btn){btn.disabled=false;btn.textContent=T('登录')}if(res){res.className='res';res.textContent=''}},
+ 'acct-eye'(el){const v=$('#acct-value');if(!v)return;const show=v.type==='password';v.type=show?'text':'password';el.textContent=T(show?'隐藏':'显示');v.focus()},
+ async 'acct-login'(el){
+  if(acctLoginAbort)return;
+  const inp=$('#acct-value'),res=$('#acct-res'),btn=el||$('[data-act=acct-login]');
+  const v=((inp&&inp.value)||'').trim();
+  if(!v){if(res){res.className='res bad';res.textContent=T('先粘贴凭据')}toast('先粘贴凭据',true);if(inp)inp.focus();return}
+  acctLoginAbort=new AbortController();
+  if(inp)inp.disabled=true;
+  if(btn){btn.disabled=true;btn.textContent=T('验证中…')}
+  if(res){res.className='res';res.textContent=T('正在验证凭据（若走代理请稍候）…')}
+  try{
+   await api('/api/account/login',{body:{value:v},signal:acctLoginAbort.signal});
+   toast('已登录 Google 账号');route();sideTick();
+  }catch(e){
+   if(e&&e.name==='AbortError'){if(res&&res.isConnected){res.className='res';res.textContent=''}return}
+   const msg=(e&&e.message)||String(e);
+   if(res&&res.isConnected){res.className='res bad';res.textContent=msg}
+   toast(msg,true);
+   if(inp&&inp.isConnected){inp.disabled=false;inp.focus();if(inp.select)inp.select()}
+  }finally{
+   acctLoginAbort=null;
+   if(inp&&inp.isConnected)inp.disabled=false;
+   if(btn&&btn.isConnected){btn.disabled=false;btn.textContent=T('登录')}
+  }
+ },
+  async 'acct-switch'(el){toast('只允许一个 Google 账号，请先退出',true)},
+  async 'gphotos-sync'(el){
+   if(SSE_STATE.gphotosBusy)return;
+   SSE_STATE.remoteCancelUntil=0;
+   SSE_STATE.gphotosBusy=true;SSE_STATE.gphotosSeenRun=false;SSE_STATE.gphotosBusyUntil=Date.now()+2500;
+   const b=$('#gphotos-sync');if(b){b.disabled=true;b.textContent=T('同步中…')}
+   try{await api('/api/gphotos/sync',{method:'POST'})}catch(e){
+    toast(e.message,true);SSE_STATE.gphotosBusy=false;SSE_STATE.gphotosSeenRun=false;SSE_STATE.gphotosBusyUntil=0;
+    if(b){b.disabled=false;b.textContent=T('立即同步 Google 相册索引')}
+    return;
+   }
+   toast('已开始同步 Google 相册索引');
+   setTimeout(()=>{if(curView==='settings')tickSettings()},400);
+  },
+ async 'acct-logout'(el){
+  if(!await ask(`退出 ${el.dataset.email}？`,'退出',1))return;
+  if(await act(()=>api('/api/account/logout',{body:{email:el.dataset.email}}),'已退出')){route();sideTick()}
+ },
+ async 'test-proxy'(el){
+  const input=$('[data-set=proxy]'),proxy=input?input.value.trim():'';
+  const r=await withBtn(el,()=>api('/api/settings/test-proxy',{method:'POST',body:{proxy}}));
+  const box=$('#proxy-res');if(!box)return;
+  box.className='res '+(r.ok?'ok':'bad');
+  box.textContent=T(r.ok?`连接正常 · HTTP ${r.status||200} · ${num(r.ms)} ms`:`连接失败${r.error?' · '+r.error:''}`);
+ },
+ async 'test-alert'(el){
+  const ch=el.dataset.ch||'email',r=await withBtn(el,()=>api('/api/alerts/test',{method:'POST',body:{channel:ch}}));
+  const box=$('#email-res');if(!box)return;
+  const part=r.email||(r.result&&r.result.email);
+  if(!part){box.className='res bad';box.textContent=T('邮件：没有返回结果');return}
+  box.className='res '+(part.ok?'ok':'bad');
+  box.textContent=T(`邮件：${part.ok?'发送成功':'发送失败'}${part.error?' · '+part.error:''}`);
+ },
+ async 'settings-reset'(el){
+  if(!await ask('恢复所有页面设置为默认值？群晖、代理、告警配置和上传范围将重置；已索引照片、上传记录、Google 账号和登录密码不受影响。','恢复初始设置',1))return;
+  if(!await withBtn(el,()=>api('/api/settings/reset',{method:'POST'})))return;
+  toast('已恢复初始设置');route();
+ },
+ async 'factory-reset'(el){
+  if(!await ask('确认彻底初始化容器？将清空全部配置、索引、运行记录、日志、Google 账号与网页登录密码（不影响 NAS 磁盘上的任何照片文件），完成后将回到初始引导状态。','确认初始化',1))return;
+  if(!await withBtn(el,()=>api('/api/system/factory-reset',{method:'POST'})))return;
+  ovInfo=null;upInfo=null;dlInfo=null;sfInfo=null;lg.rows=[];lg.open.clear();
+  toast('容器已初始化');
+  boot();
+ },
+ 'pw-open'(){const b=$('#pw-box');if(b){b.classList.toggle('hidden');const i=$('#pw-new');if(i&&!b.classList.contains('hidden'))i.focus()}},
+ async 'pw-change'(el){
+  const cur=$('#pw-cur')?$('#pw-cur').value:'',pw=$('#pw-new').value,pw2=$('#pw-new2').value;
+  if(pw.length<6){toast('密码至少 6 位',true);return}
+  if(pw!==pw2){toast('两次输入不一致',true);return}
+  const call=authInfo.password_set?()=>api('/api/auth/password',{body:{current:cur,new:pw}}):()=>api('/api/auth/setup',{body:{password:pw}});
+  if(!await withBtn(el,call))return;
+  toast('密码已保存');authInfo=await fetch('/api/auth/status').then(r=>r.json());route();
+ },
+ async 'web-logout'(){
+  if(!await ask('退出当前页面登录？','退出',1))return;
+  await api('/api/auth/logout',{method:'POST'}).catch(()=>{});
+  showAuth();
+ },
+ async 'auth-submit'(){authSubmit()},
+};
+
+// ---------------------------------------------------------------- 交互
+document.addEventListener('click',async e=>{
+ const localSw=e.target.closest('[data-local-toggle]');
+ if(localSw&&!localSw.disabled){
+  const on=localSw.classList.contains('on');
+  localSw.classList.toggle('on',!on);localSw.setAttribute('aria-pressed',String(!on));
+  return;
+ }
+ const swEl=e.target.closest('[data-set][data-kind=bool]');
+ if(swEl&&!swEl.disabled){
+  const key=swEl.dataset.set,on=swEl.classList.contains('on');
+  let payload={[key]:!on};
+  if(key==='syno_watch'){
+   const sel=$('#syno-watch-interval');
+   const curSec=Number(sel&&sel.value)||0;
+   const nextSec=!on?(curSec>0?curSec:(window.__synoEnabled?30:300)):0;
+   payload={syno_watch:!on,syno_watch_interval_sec:nextSec};
+  }
+  if(key==='syno_enabled'){
+   const nextEnabled=!on;
+   const sel=$('#syno-watch-interval');
+   const curSec=Number(sel&&sel.value)||0;
+   if(!nextEnabled&&curSec>0&&curSec<300){
+    payload={syno_enabled:false,syno_watch_interval_sec:300};
+   }
+  }
+  const r=await act(()=>put(payload));
+  if(r!==null){
+   swEl.classList.toggle('on',!on);swEl.setAttribute('aria-pressed',String(!on));
+   toast(payload.syno_watch_interval_sec===300&&key==='syno_enabled'?'已关闭群晖 Photos，检测频率降级为每 5 分钟':'已保存');
+   if(key==='syno_watch'){const sel=$('#syno-watch-interval');if(sel)sel.value=String(payload.syno_watch_interval_sec)}
+   if(key==='syno_enabled'){
+    const nextEnabled=!on;
+    window.__synoEnabled=nextEnabled;
+    const f=$('#syno-fields');if(f)f.classList.toggle('hidden',!nextEnabled);
+    const sel=$('#syno-watch-interval');
+    if(sel){
+     const rawSec=Number('syno_watch_interval_sec' in payload?payload.syno_watch_interval_sec:sel.value)||0;
+     const normSec=(!nextEnabled&&rawSec>0&&rawSec<300)?300:rawSec;
+     sel.innerHTML=opts(watchIntervalOpts(nextEnabled,normSec).map(([v,t])=>[String(v),t]),String(normSec));
+     if(window.GM_I18N)GM_I18N.applyI18n(sel);
+    }
+    tickSettings();
+   }
+   if(['include_video','live_photos'].includes(key)&&curView==='upload'){
+    if(scopeBatch.length)flushScopeBatch().catch(()=>{});
+    clearTimeout(window.__scopePrefTimer);
+    toast('已记录范围变更，3 秒后自动核算…');
+    window.__scopePrefTimer=setTimeout(()=>refreshUploadLib(),3000);
+   }
+   if(key==='auto_upload'&&curView==='upload')tickUpload();
+   if(key==='auto_download'&&curView==='download')tickDownload(true);
+  }
+  return;
+ }
+ const navLink=e.target.closest('.nav a[data-v], .tabbar a[data-v]');
+ if(navLink&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){
+  e.preventDefault();
+  const v=navLink.dataset.v,targetHash='#'+v;
+  if(location.hash!==targetHash)location.hash=targetHash;
+  else if(curView!==v)route();
+  return;
+ }
+ const el=e.target.closest('[data-act]');
+ if(!el||el.disabled)return;
+ const fn=A[el.dataset.act];if(!fn)return;
+ e.preventDefault();
+ delete el.dataset.pressed;
+ try{await fn(el,e)}catch(err){toast(err.message||String(err),true)}
+});
+document.addEventListener('pointerdown',e=>{
+ const el=e.target.closest('[data-act=index-cancel],[data-act=gphotos-cancel]');
+ if(!el||el.disabled)return;
+ // Mark pressed so live re-renders keep this button intact until click fires;
+ // do NOT remove the card on pointerdown, or the sibling cancel card shifts
+ // under the pointer and catches the synthesized click event.
+ el.dataset.pressed='1';
+},true);
+const clearPressed=()=>{$$('[data-pressed="1"]').forEach(el=>delete el.dataset.pressed)};
+document.addEventListener('pointerup',()=>setTimeout(clearPressed,80),true);
+document.addEventListener('pointercancel',clearPressed,true);
+document.addEventListener('change',async e=>{
+ if(e.target.id==='lg-src'){lg.source=e.target.value||'';loadLogs(true);return}
+ if(e.target.id==='syno-watch-interval'){
+  const v=Math.max(0,Number(e.target.value)||0);
+  const r=await act(()=>put({syno_watch_interval_sec:v,syno_watch:v>0}),v===0?'已设为仅手动刷新':'已保存');
+  if(r===null){route();return}
+  const swEl=$('[data-set=syno_watch][data-kind=bool]');
+  if(swEl){const on=v>0||!!window.__autoUploadOn;swEl.classList.toggle('on',on);swEl.setAttribute('aria-pressed',String(on))}
+  return;
+ }
+ const wEl=e.target.closest('[data-win-start],[data-win-end]');
+ if(wEl){
+  const wrap=wEl.closest('.win-picker');if(!wrap)return;
+  const key=wrap.dataset.win,sInp=wrap.querySelector('[data-win-start]'),eInp=wrap.querySelector('[data-win-end]'),clr=wrap.querySelector('[data-act=win-clear]');
+  const hint=document.querySelector(`[data-win-hint="${key}"]`);
+  const s=sInp?sInp.value:'',en=eInp?eInp.value:'';
+  if(clr)clr.classList.toggle('hidden',!s&&!en);
+  if(s&&en){
+   if(s===en){
+    const msg='开始和结束时间不能相同';
+    if(hint){hint.textContent=T(msg);hint.classList.remove('hidden')}
+    toast(msg,true);
+    return;
+   }
+   if(hint)hint.classList.add('hidden');
+   if(await act(()=>put({[key]:`${s}-${en}`}),'已保存')===null)route();
+  }else if(!s&&!en){
+   if(hint)hint.classList.add('hidden');
+   if(await act(()=>put({[key]:''}),'已设为全天不限')===null)route();
+  }else{
+   const msg=`请补全${s?'结束时间':'开始时间'}，否则仍按全天不限生效`;
+   if(hint){hint.textContent=T(msg);hint.classList.remove('hidden')}
+  }
+  return;
+ }
+ const sEl=e.target.closest('[data-sk]');
+ if(sEl){
+  const v=sEl.value.trim();if(!v)return;
+  if(await act(()=>put({[sEl.dataset.sk]:v}),'已保存')){sEl.value='';sEl.placeholder=T('已设置，留空不变')}
+  return;
+ }
+ const el=e.target.closest('[data-set]');
+ if(!el||el.dataset.kind==='bool')return;
+ const key=el.dataset.set;let v=el.type==='checkbox'?el.checked:el.value;
+ if(key==='download_date_from'||key==='download_date_to'){
+  const wrap=el.closest('.date-picker');
+  const fInp=wrap&&wrap.querySelector('[data-set=download_date_from]'),tInp=wrap&&wrap.querySelector('[data-set=download_date_to]');
+  const clr=wrap&&wrap.querySelector('[data-act=date-clear]'),hint=document.querySelector('[data-date-hint]');
+  const fv=fInp?fInp.value:'',tv=tInp?tInp.value:'';
+  if(clr)clr.classList.toggle('hidden',!fv&&!tv);
+  if(fv&&tv&&fv>tv){
+   const msg='开始日期不能晚于结束日期';
+   if(hint){hint.textContent=T(msg);hint.classList.remove('hidden')}
+   toast(msg,true);
+   return;
+  }
+  if(hint)hint.classList.add('hidden');
+  if(fInp){tv?fInp.setAttribute('max',tv):fInp.removeAttribute('max')}
+  if(tInp){fv?tInp.setAttribute('min',fv):tInp.removeAttribute('min')}
+ }
+ if(el.type==='number'||el.dataset.num!==undefined){
+  v=Math.trunc(Number(v)||0);
+  if(key==='upload_speed_limit_mb'||key==='download_speed_limit_mb'){
+   v=Math.max(0,Math.min(500,v));
+   el.value=String(v);
+  }
+ }
+ if(await act(()=>put({[key]:v}),'已保存')===null){route();return}
+ if(key==='album_mode'||key==='album'){
+  if(key==='album_mode'){const row=$('#up-album-row');if(row)row.classList.toggle('hidden',v!=='all')}
+  upInfo=await api('/api/upload').catch(()=>upInfo);
+  if(upInfo&&$('#up-run'))patchTaskContainer($('#up-run'),[upRunSpec(upInfo.status)]);
+ }
+ if(['download_date_from','download_date_to','download_min_free_gb','download_layout'].includes(key))tickDownload(true);
+ if(['syno_url','syno_account'].includes(key))tickSettings();
+});
+let qTimer=0;
+document.addEventListener('input',e=>{
+ const id=e.target.id;if(!['lib-q','dl-q','lg-q'].includes(id))return;
+ clearTimeout(qTimer);
+ qTimer=setTimeout(()=>{
+  if(id==='lib-q'){lib.q=e.target.value;lib.page=1;refreshLibFiles()}
+  else if(id==='dl-q'){dl.q=e.target.value;dl.page=1;reloadDlItems()}
+  else{lg.q=e.target.value;loadLogs(true)}
+ },300);
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){closeModal();return}
+ if(e.key==='Enter'&&['auth-pw','auth-pw2'].includes(e.target.id)){e.preventDefault();authSubmit()}
+ if(e.key==='Enter'&&e.target.id==='acct-value'){e.preventDefault();A['acct-login']($('[data-act=acct-login]'))}
+});
+window.addEventListener('hashchange',()=>{if(started)route()});
+
+// ---------------------------------------------------------------- 启动
+const VIEWS={overview:[viewOverview,tickOverview,5000],upload:[viewUpload,tickUpload,5000],download:[viewDownload,tickDownload,5000],settings:[viewSettings,tickSettings,5000]};
+let started=false,curView='',timer=0,sideTimer=0,sideBusy=false,authOpening=false;
+function stopTimer(){if(timer){clearInterval(timer);timer=0}}
+function stopAllTimers(){stopTimer();if(sideTimer){clearInterval(sideTimer);sideTimer=0}}
+function startTimers(){
+ stopAllTimers();
+ const t=VIEWS[curView]&&VIEWS[curView][1];
+ // Use pure 0.1s SSE for live updates when connected; keep 5s poller offline + 3s busy watchdog on Overview.
+ if(t){
+  let busy=false;
+  timer=setInterval(async()=>{
+   if(busy||document.hidden)return;
+   if(SSE_CONNECTED&&!(curView==='overview'&&ovWasBusy&&Date.now()-SSE_LAST_AT>2500))return;
+   busy=true;try{await t()}finally{busy=false}
+  },SSE_CONNECTED?3000:VIEWS[curView][2]);
+ }
+ sideTimer=setInterval(()=>{if(!document.hidden)sideTick()},15000);
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!started)return;
+ if(document.hidden){stopAllTimers();stopLiveSSE()}
+ else{startLiveSSE();startTimers();const t=VIEWS[curView]&&VIEWS[curView][1];if(t)t();sideTick()}
+});
+window.addEventListener('pagehide',()=>{stopAllTimers();stopLiveSSE()});
+let acctLoginAbort=null,routeSeq=0,routeAbort=null,ovStatsAbort=null;
+async function route(){
+ if(acctLoginAbort){acctLoginAbort.abort();acctLoginAbort=null}
+ if(routeAbort){routeAbort.abort();routeAbort=null}
+ if(ovStatsAbort){ovStatsAbort.abort();ovStatsAbort=null}
+ let name=(location.hash||'#overview').slice(1);
+ if(name==='library'){name='upload';history.replaceState(null,'','#upload')}
+ const v=VIEWS[name]?name:'overview';
+ if(!VIEWS[name])history.replaceState(null,'','#overview');
+ const seq=++routeSeq;
+ const ac=new AbortController();routeAbort=ac;
+ curView=v;stopTimer();clearThumbQueue();
+ $$('.nav a,.tabbar a').forEach(a=>{const on=a.dataset.v===v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ const main=$('#main'); // R7: keep previous DOM; never blank on tab switch
+ if(!main.children.length){main.innerHTML=`<div class=page><div class=loading>加载中…</div></div>`;if(window.GM_I18N)GM_I18N.applyI18n(main)}
+ if(scopeBatch.length&&!scopeFlushing){flushScopeBatch().catch(()=>{})}
+ try{await VIEWS[v][0](main,ac.signal)}catch(e){if((e&&e.name==='AbortError')||seq!==routeSeq)return;main.innerHTML=`<div class=page>${empty('加载失败：'+esc(e.message||String(e)))}</div>`;if(window.GM_I18N)GM_I18N.applyI18n(main);return}
+ if(seq!==routeSeq)return;
+ if(routeAbort===ac)routeAbort=null;
+ if(getComputedStyle(main).overflowY!=='visible')main.scrollTop=0;else window.scrollTo(0,0);
+ startTimers();
+}
+async function sideTick(){
+ if(sideBusy)return;sideBusy=true;
+ try{
+  const el=$('#side-foot');if(!el)return;
+  let d;try{d=await api('/api/sidebar')}catch(e){return}
+  const ver=$('#ver');if(ver&&d.version)ver.textContent='v'+d.version;
+  const mobVer=$('#mob-ver');if(mobVer&&d.version)mobVer.textContent='v'+d.version;
+  const u=d.upload||{},dn=d.download||{};
+  el.innerHTML=`<div class=acct><span class='dot ${d.account&&d.account.active?'green':'orange'}'></span><div class=t title="${esc((d.account&&d.account.active)||'未登录 Google')}">${esc((d.account&&d.account.active)||'未登录 Google')}</div></div>
+  <div class=side-row><span class=note>上传</span>${runPill(u.state||'idle')}${!u.active&&u.queued?`<span class="side-val" title="待上传 ${num(u.queued)} 项">${num(u.queued)} 项</span>`:''}</div>
+  <div class=side-row><span class=note>下载</span>${runPill(dn.state||'idle',DLSTATE)}${!dn.active&&dn.pending?`<span class="side-val" title="待下载 ${num(dn.pending)} 项">${num(dn.pending)} 项</span>`:''}</div>`;
+  if(window.GM_I18N)GM_I18N.applyI18n(el);
+  const mobAcct=$('#mob-acct');
+  if(mobAcct){
+   mobAcct.innerHTML=`<span class='dot ${d.account&&d.account.active?'green':'orange'}'></span><span class=t>${esc((d.account&&d.account.active)||'未登录 Google')}</span>`;
+   if(window.GM_I18N)GM_I18N.applyI18n(mobAcct);
+  }
+ }finally{sideBusy=false}
+}
+async function showAuth(known){
+ stopAllTimers();started=false;
+ if(!$('#auth').classList.contains('hidden')||authOpening)return;
+ authOpening=true;
+ try{
+  let st=known;
+  if(!st){try{st=await fetch('/api/auth/status',{credentials:'same-origin'}).then(r=>r.json())}catch(e){return}}
+  authInfo=st;
+  if(!st.enabled){$('#auth').classList.add('hidden');syncScrollLock();return}
+  authMode=st.password_set?'login':'setup';
+  $('#auth-sub').textContent=T(authMode==='setup'?'第一次使用，先设置一个访问密码':'输入访问密码继续');
+  $('#auth-pw2').classList.toggle('hidden',authMode!=='setup');
+  $('#auth-pw').value='';$('#auth-pw2').value='';
+  $('#auth-pw').placeholder=T(authMode==='setup'?'设置访问密码（至少 6 位）':'访问密码');
+  $('#auth').classList.remove('hidden');
+  syncScrollLock();
+  syncLangUI();
+  setTimeout(()=>$('#auth-pw').focus(),60);
+ }finally{authOpening=false}
+}
+async function authSubmit(){
+ const pw=$('#auth-pw').value,pw2=$('#auth-pw2').value,btn=$('[data-act=auth-submit]');
+ if(pw.length<6){toast('密码至少 6 位',true);return}
+ if(authMode==='setup'&&pw!==pw2){toast('两次输入不一致',true);return}
+ try{
+  await withBtn(btn,()=>api(authMode==='setup'?'/api/auth/setup':'/api/auth/login',{body:{password:pw}}));
+  $('#auth').classList.add('hidden');
+  syncScrollLock();
+  authInfo=await fetch('/api/auth/status',{credentials:'same-origin'}).then(r=>r.json());
+  started=true;
+  if(!location.hash)history.replaceState(null,'','#overview');
+  startLiveSSE();
+  route();sideTick();
+  if(!sideTimer)sideTimer=setInterval(sideTick,10000);
+ }catch(e){toast(e.message,true)}
+}
+async function boot(){
+ let st;try{st=await fetch('/api/auth/status',{credentials:'same-origin'}).then(r=>r.json())}catch(e){$('#main').innerHTML=`<div class=loading>${esc(T('无法连接后端，请确认服务已经启动'))}</div>`;return}
+ authInfo=st;
+ if(st.enabled&&!st.logged_in){showAuth(st);return}
+ $('#auth').classList.add('hidden');
+ syncScrollLock();
+ started=true;
+ if(!location.hash)history.replaceState(null,'','#overview');
+ startLiveSSE();
+ route();sideTick();
+ sideTimer=setInterval(sideTick,10000);
+}
+boot();
+</script>
+</body>
+</html>
