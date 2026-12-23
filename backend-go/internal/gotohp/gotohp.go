@@ -184,7 +184,7 @@ func UploadCommand(env config.Env, files []string, threads int, proxy, album str
 		"--threads", fmt.Sprintf("%d", clamp(threads, 1, 16)),
 		"--config", configPath)
 	if live {
-		command = append(command, "--pair-live-photos", "--ignore-apple-metadata", "--update-existing-photos-to-live")
+		command = append(command, "--pair-live-photos", "--ignore-apple-metadata", "--update-existing-photos-to-live", "--upload-incomplete-live-photos")
 	}
 	if proxy != "" {
 		command = append(command, "--proxy", proxy)
@@ -236,7 +236,7 @@ func ParseEventLine(line string) (*Event, bool) {
 		if v, exists := raw["data"]; exists {
 			data["value"] = v
 		}
-		for _, k := range []string{"file", "path", "FilePath", "paths", "error", "message", "BytesTotal", "BytesUploaded", "Status", "mediaKey", "skipped", "skipCode", "skipReason", "success"} {
+		for _, k := range []string{"file", "path", "FilePath", "paths", "error", "message", "BytesTotal", "BytesUploaded", "Status", "WorkerID", "mediaKey", "skipped", "skipCode", "skipReason", "success"} {
 			if v, exists := raw[k]; exists {
 				data[k] = v
 			}
@@ -264,6 +264,59 @@ func EventPaths(data map[string]any) []string {
 		}
 	}
 	return nil
+}
+
+// EventWorkerID extracts the zero-based worker index from a gotohp progress event.
+func EventWorkerID(data map[string]any) (int, bool) {
+	if data == nil {
+		return -1, false
+	}
+	v, ok := data["WorkerID"]
+	if !ok || v == nil {
+		return -1, false
+	}
+	switch n := v.(type) {
+	case float64:
+		if n >= 0 {
+			return int(n), true
+		}
+	case int:
+		if n >= 0 {
+			return n, true
+		}
+	case int64:
+		if n >= 0 {
+			return int(n), true
+		}
+	}
+	return -1, false
+}
+
+// NormalizeProgressStatus maps gotohp ThreadStatus strings into concise UI labels
+// and reports whether the status marks a finished/idle worker that should clear its slot.
+func NormalizeProgressStatus(status string) (string, bool) {
+	raw := strings.TrimSpace(status)
+	lower := strings.ToLower(raw)
+	switch {
+	case lower == "":
+		return "准备中", false
+	case lower == "done" || lower == "completed" || lower == "finished" || lower == "skipped" || lower == "failed" || lower == "error" || lower == "idle" || strings.HasPrefix(lower, "upload error"):
+		return "", true
+	case strings.Contains(lower, "hash"):
+		return "计算哈希", false
+	case strings.Contains(lower, "check") || strings.Contains(lower, "dedup"):
+		return "查重中", false
+	case strings.Contains(lower, "commit") || strings.Contains(lower, "finaliz"):
+		return "提交中", false
+	case strings.Contains(lower, "album"):
+		return "加入相册", false
+	case strings.Contains(lower, "pair"):
+		return "配对中", false
+	case strings.Contains(lower, "upload"):
+		return "上传中", false
+	default:
+		return raw, false
+	}
 }
 
 // ResultStatus classifies a gotohp result event identically to Python app/gotohp.py.
@@ -300,6 +353,11 @@ func ErrorClass(text string) string {
 			return "rate_limited"
 		}
 	}
+	for _, tok := range []string{"status 409", " 409:", "operation was aborted"} {
+		if strings.Contains(lowered, tok) {
+			return "conflict"
+		}
+	}
 	for _, tok := range []string{"401", "403", "unauthenticated", "invalid_grant", "permission denied", "forbidden"} {
 		if strings.Contains(lowered, tok) {
 			return "auth"
@@ -318,7 +376,7 @@ func ErrorClass(text string) string {
 
 // IsRetryable reports whether the error class warrants automatic retries.
 func IsRetryable(cls string) bool {
-	return cls == "network" || cls == "rate_limited" || cls == "other" || cls == "no_result"
+	return cls == "network" || cls == "rate_limited" || cls == "conflict" || cls == "other" || cls == "no_result"
 }
 
 // RunUpload executes gotohp and streams NDJSON progress/result/warning events to onEvent.

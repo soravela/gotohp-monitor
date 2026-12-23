@@ -3,26 +3,40 @@ package transfer
 import (
 	"context"
 	"crypto/sha1"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-const urlCacheTTL = 20 * time.Minute
+const (
+	urlCacheTTL      = 20 * time.Minute
+	maxDownloadBytes = int64(100) << 30
+	partialTmpPrefix = ".gotohp-tmp-"
+)
 
 type cachedURL struct {
 	url       string
 	fetchedAt time.Time
+}
+
+type downloadPartial struct {
+	mediaKey     string
+	targetRel    string
+	expectedSize int64
+	downloaded   int64
 }
 
 // downloadContext carries the frozen settings of one download run, mirroring
@@ -414,34 +428,146 @@ func (d *Downloader) fetchRemote(ctx context.Context, urlStr string, staging str
 
 // fetchRemoteWithProgress streams the download to staging while reporting percentage and byte progress.
 func (d *Downloader) fetchRemoteWithProgress(ctx context.Context, urlStr string, staging string, expectSize int64, client *http.Client, onProg func(pct float64, written int64)) (int64, error) {
+	return d.fetchRemoteResume(ctx, urlStr, staging, expectSize, 0, client, onProg, nil, nil)
+}
+
+// fetchRemoteResume streams (or resumes via HTTP Range) into staging.
+func (d *Downloader) fetchRemoteResume(ctx context.Context, urlStr string, staging string, expectSize, knownTotal int64, client *http.Client, onProg func(pct float64, written int64), onTotal func(total int64), onCheckpoint func(written int64)) (int64, error) {
 	if client == nil {
 		client = d.client
+	}
+	var offset int64
+	if st, err := os.Stat(staging); err == nil && st.Mode().IsRegular() {
+		offset = st.Size()
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, urlStr, nil)
 	if err != nil {
 		return 0, err
 	}
+	if offset > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return 0, err
+		return offset, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
+
+	declaredTotal := resp.ContentLength
+	progressTotal := declaredTotal
+	if progressTotal <= 0 {
+		progressTotal = expectSize
+	}
+	switch resp.StatusCode {
+	case http.StatusPartialContent:
+		if offset == 0 {
+			// We never sent a Range header; a 206 cannot be trusted as a fresh full
+			// download and would otherwise leave a partial that gets resumed later.
+			_ = os.Remove(staging)
+			return 0, fmt.Errorf("服务端未收到 Range 却返回 206，已重置")
+		}
+		start, total, ok := parseContentRange(resp.Header.Get("Content-Range"))
+		if !ok || start != offset {
+			_ = os.Remove(staging)
+			return 0, fmt.Errorf("下载续传范围不匹配（Content-Range=%q, 本地=%d），已重置", resp.Header.Get("Content-Range"), offset)
+		}
+		if knownTotal > 0 && total > 0 && total != knownTotal {
+			_ = os.Remove(staging)
+			return 0, fmt.Errorf("远端文件大小变化（预期 %d B，实际 %d B），已重置续传", knownTotal, total)
+		}
+		if total > 0 {
+			progressTotal = total
+			if resp.ContentLength >= 0 {
+				declaredTotal = offset + resp.ContentLength
+				if declaredTotal != total {
+					_ = os.Remove(staging)
+					return 0, fmt.Errorf("下载续传长度不一致（Content-Range 总长 %d，剩余 %d，本地 %d），已重置", total, resp.ContentLength, offset)
+				}
+			} else {
+				declaredTotal = total
+			}
+			if onTotal != nil {
+				onTotal(total)
+			}
+		} else if resp.ContentLength >= 0 {
+			declaredTotal = offset + resp.ContentLength
+		} else {
+			declaredTotal = -1
+		}
+	case http.StatusOK:
+		if offset > 0 {
+			_ = os.Remove(staging)
+			offset = 0
+		}
+		if declaredTotal > 0 {
+			progressTotal = declaredTotal
+			if onTotal != nil {
+				onTotal(declaredTotal)
+			}
+		}
+	case http.StatusRequestedRangeNotSatisfiable:
+		// Never finalize on 416 from local size alone: we cannot prove the bytes
+		// belong to the current remote object. Reset and re-download from zero.
+		_ = os.Remove(staging)
+		return 0, fmt.Errorf("下载续传 416（本地已下载数据超出远端范围），已重置")
+	case http.StatusForbidden, http.StatusGone:
+		// Signed URL expired: preserve partial so a refreshed URL can resume.
+		return offset, fmt.Errorf("下载地址已过期（HTTP %d）", resp.StatusCode)
+	case http.StatusPreconditionFailed:
+		_ = os.Remove(staging)
+		return 0, fmt.Errorf("远端文件已变化（HTTP 412），已重置续传")
+	default:
+		_ = os.Remove(staging)
 		return 0, fmt.Errorf("下载 HTTP %d", resp.StatusCode)
 	}
-	f, err := os.OpenFile(staging, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+
+	if resp.StatusCode == http.StatusPartialContent && declaredTotal <= 0 {
+		// Content-Range total was "*": resp.ContentLength is only the remaining
+		// bytes, so do not compare it against the cumulative written size.
+		declaredTotal = -1
+	}
+	if offset > 0 {
+		if st, serr := os.Stat(staging); serr != nil || st.Size() != offset {
+			return 0, errors.New("本地临时文件在续传前发生变化，已重置")
+		}
+	}
+	flags := os.O_CREATE | os.O_WRONLY
+	if offset == 0 {
+		// Remove any stale 0-byte staging file so O_EXCL never loops on EEXIST.
+		_ = os.Remove(staging)
+		flags |= os.O_EXCL
+	}
+	f, err := os.OpenFile(staging, flags, 0o600)
 	if err != nil {
+		return offset, err
+	}
+	if offset > 0 {
+		if _, err := f.Seek(offset, io.SeekStart); err != nil {
+			_ = f.Close()
+			_ = os.Remove(staging)
+			return 0, err
+		}
+	} else if err := f.Truncate(0); err != nil {
+		_ = f.Close()
 		return 0, err
 	}
-	total := resp.ContentLength
-	if total <= 0 {
-		total = expectSize
+
+	written := offset
+	if written > 0 && onProg != nil {
+		pct := 0.0
+		if progressTotal > 0 {
+			pct = float64(written) / float64(progressTotal) * 100
+			if pct > 100 {
+				pct = 100
+			}
+		}
+		onProg(pct, written)
 	}
 	buf := make([]byte, 64*1024)
-	var written int64
 	var copyErr error
-	const maxDownloadBytes = int64(100) << 30
 	lastEmit := time.Now()
+	lastCheckpoint := time.Now()
+	checkpointBytes := written
 	for {
 		nr, rerr := resp.Body.Read(buf)
 		if nr > 0 {
@@ -451,8 +577,7 @@ func (d *Downloader) fetchRemoteWithProgress(ctx context.Context, urlStr string,
 					break
 				}
 			}
-			written += int64(nr)
-			if written > maxDownloadBytes {
+			if written+int64(nr) > maxDownloadBytes {
 				copyErr = errors.New("下载文件超过 100 GiB 上限")
 				break
 			}
@@ -465,11 +590,17 @@ func (d *Downloader) fetchRemoteWithProgress(ctx context.Context, urlStr string,
 				copyErr = io.ErrShortWrite
 				break
 			}
+			written += int64(nw)
+			if onCheckpoint != nil && (written-checkpointBytes >= 8<<20 || time.Since(lastCheckpoint) >= 5*time.Second) {
+				checkpointBytes = written
+				lastCheckpoint = time.Now()
+				onCheckpoint(written)
+			}
 			if onProg != nil && time.Since(lastEmit) >= 50*time.Millisecond {
 				lastEmit = time.Now()
 				pct := 0.0
-				if total > 0 {
-					pct = float64(written) / float64(total) * 100
+				if progressTotal > 0 {
+					pct = float64(written) / float64(progressTotal) * 100
 					if pct > 100 {
 						pct = 100
 					}
@@ -489,25 +620,212 @@ func (d *Downloader) fetchRemoteWithProgress(ctx context.Context, urlStr string,
 	}
 	closeErr := f.Close()
 	if copyErr != nil {
-		_ = os.Remove(staging)
-		return 0, copyErr
+		if written == 0 {
+			_ = os.Remove(staging)
+		}
+		return written, copyErr
 	}
 	if closeErr != nil {
-		_ = os.Remove(staging)
-		return 0, closeErr
+		return written, closeErr
 	}
 	if written == 0 {
 		_ = os.Remove(staging)
 		return 0, errors.New("收到空文件")
 	}
-	if resp.ContentLength > 0 && written != resp.ContentLength {
+	if declaredTotal > 0 && written != declaredTotal {
 		_ = os.Remove(staging)
-		return 0, fmt.Errorf("传输不完整（HTTP 声明 %d B，实际收到 %d B）", resp.ContentLength, written)
+		return 0, fmt.Errorf("传输不完整（HTTP 声明 %d B，实际收到 %d B），已重置", declaredTotal, written)
 	}
 	if onProg != nil {
 		onProg(100, written)
 	}
 	return written, nil
+}
+
+func parseContentRange(header string) (start, total int64, ok bool) {
+	header = strings.TrimSpace(header)
+	header = strings.TrimPrefix(header, "bytes ")
+	parts := strings.SplitN(header, "/", 2)
+	if len(parts) != 2 {
+		return 0, 0, false
+	}
+	rangePart := strings.TrimSpace(parts[0])
+	dash := strings.IndexByte(rangePart, '-')
+	if dash <= 0 {
+		return 0, 0, false
+	}
+	s, err := strconv.ParseInt(rangePart[:dash], 10, 64)
+	if err != nil || s < 0 {
+		return 0, 0, false
+	}
+	endStr := strings.TrimSpace(rangePart[dash+1:])
+	if endStr != "*" {
+		end, err := strconv.ParseInt(endStr, 10, 64)
+		if err != nil || end < s {
+			return 0, 0, false
+		}
+	}
+	totStr := strings.TrimSpace(parts[1])
+	if totStr == "*" {
+		return s, 0, true
+	}
+	total, err = strconv.ParseInt(totStr, 10, 64)
+	if err != nil || total < 0 {
+		return 0, 0, false
+	}
+	return s, total, true
+}
+
+func safeMediaKey(mediaKey string) string {
+	out := make([]byte, 0, len(mediaKey))
+	for i := 0; i < len(mediaKey); i++ {
+		c := mediaKey[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '-', c == '_':
+			out = append(out, c)
+		default:
+			out = append(out, '_')
+		}
+	}
+	if len(out) > 60 {
+		out = out[:60]
+	}
+	if len(out) == 0 {
+		return "item"
+	}
+	return string(out)
+}
+
+// PartialFileName returns a collision-resistant staging filename for an in-flight download.
+// Two mediaKeys that sanitize to the same prefix (or differ after 60 chars) must
+// never share one staging file, otherwise concurrent workers can corrupt each
+// other's partials.
+func PartialFileName(mediaKey string) string {
+	sum := sha256.Sum256([]byte(mediaKey))
+	return partialTmpPrefix + safeMediaKey(mediaKey) + "-" + hex.EncodeToString(sum[:8])
+}
+
+func (d *Downloader) upsertDownloadPartial(ctx context.Context, p downloadPartial) {
+	if d.writer == nil || p.mediaKey == "" {
+		return
+	}
+	stamp := time.Now().UTC().Format(time.RFC3339)
+	_, _ = d.writer.ExecContext(ctx,
+		"INSERT INTO download_partials (media_key, target_rel, expected_size, downloaded_bytes, updated_at) VALUES (?,?,?,?,?) "+
+			"ON CONFLICT(media_key) DO UPDATE SET target_rel=excluded.target_rel, expected_size=CASE WHEN excluded.expected_size>0 THEN excluded.expected_size ELSE download_partials.expected_size END, downloaded_bytes=excluded.downloaded_bytes, updated_at=excluded.updated_at",
+		p.mediaKey, p.targetRel, p.expectedSize, p.downloaded, stamp)
+}
+
+func (d *Downloader) deleteDownloadPartial(ctx context.Context, mediaKey string) {
+	if d.writer == nil || mediaKey == "" {
+		return
+	}
+	_, _ = d.writer.ExecContext(ctx, "DELETE FROM download_partials WHERE media_key=?", mediaKey)
+}
+
+// prepareDownloadPartial validates any existing staging file against recorded
+// metadata and returns the byte offset to resume from plus a known total size.
+func (d *Downloader) prepareDownloadPartial(ctx context.Context, it remoteItem, staging, targetRel string) (int64, int64) {
+	var offset int64
+	var knownTotal int64
+	if st, err := os.Stat(staging); err == nil && st.Mode().IsRegular() {
+		offset = st.Size()
+	}
+	if d.reader != nil && it.mediaKey != "" {
+		var exp int64
+		var savedRel string
+		if err := d.reader.QueryRowContext(ctx, "SELECT expected_size, target_rel FROM download_partials WHERE media_key=?", it.mediaKey).Scan(&exp, &savedRel); err == nil {
+			if savedRel != "" && savedRel != targetRel {
+				// Layout/target changed: the old offset belongs to a different path.
+				_ = os.Remove(staging)
+				d.deleteDownloadPartial(ctx, it.mediaKey)
+				return 0, 0
+			}
+			if exp > 0 {
+				knownTotal = exp
+			}
+		}
+	}
+	if offset < 0 || offset > maxDownloadBytes || (knownTotal > 0 && offset > knownTotal) {
+		_ = os.Remove(staging)
+		d.deleteDownloadPartial(ctx, it.mediaKey)
+		offset = 0
+	}
+	d.upsertDownloadPartial(ctx, downloadPartial{
+		mediaKey:     it.mediaKey,
+		targetRel:    targetRel,
+		expectedSize: knownTotal,
+		downloaded:   offset,
+	})
+	return offset, knownTotal
+}
+
+func (d *Downloader) stagingPathFor(it remoteItem, dc *downloadContext) string {
+	_, folderTarget := dc.targetPath(it, it.contentDigest(), d.env.DownloadDir, strings.Trim(d.env.DownloadMount, "/"))
+	return filepath.Join(filepath.Dir(folderTarget), PartialFileName(it.mediaKey))
+}
+
+// CleanupStalePartials preserves valid in-flight download partials (matching
+// download_partials row, size within bounds, recent mtime), removes orphan or
+// expired .gotohp-tmp-* files, and drops dead DB rows.
+func CleanupStalePartials(ctx context.Context, reader, writer *sql.DB, dir string) (kept, removed int) {
+	if dir == "" {
+		return 0, 0
+	}
+	partialByFile := map[string]string{}
+	expectedByMedia := map[string]int64{}
+	downloadedByMedia := map[string]int64{}
+	if reader != nil {
+		if rows, qerr := reader.QueryContext(ctx, "SELECT media_key, expected_size, downloaded_bytes FROM download_partials"); qerr == nil {
+			for rows.Next() {
+				var mk string
+				var exp, downloaded int64
+				if rows.Scan(&mk, &exp, &downloaded) == nil {
+					partialByFile[PartialFileName(mk)] = mk
+					expectedByMedia[mk] = exp
+					downloadedByMedia[mk] = downloaded
+				}
+			}
+			_ = rows.Close()
+		}
+	}
+	seenFiles := map[string]bool{}
+	const maxPartialAge = 14 * 24 * time.Hour
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return nil
+		}
+		if d.IsDir() || !strings.HasPrefix(d.Name(), ".gotohp-tmp-") {
+			return nil
+		}
+		keep := false
+		if mk, ok := partialByFile[d.Name()]; ok {
+			if info, ierr := d.Info(); ierr == nil && info.Mode().IsRegular() && info.Size() > 0 {
+				exp := expectedByMedia[mk]
+				if (exp <= 0 || info.Size() <= exp) && info.Size() >= downloadedByMedia[mk] && time.Since(info.ModTime()) <= maxPartialAge {
+					keep = true
+					seenFiles[d.Name()] = true
+					if info.Size() != downloadedByMedia[mk] && writer != nil {
+						_, _ = writer.ExecContext(ctx, "UPDATE download_partials SET downloaded_bytes=?, updated_at=? WHERE media_key=?", info.Size(), time.Now().UTC().Format(time.RFC3339), mk)
+					}
+				}
+			}
+		}
+		if keep {
+			kept++
+		} else if os.Remove(p) == nil {
+			removed++
+		}
+		return nil
+	})
+	if writer != nil {
+		for fname, mk := range partialByFile {
+			if !seenFiles[fname] {
+				_, _ = writer.ExecContext(ctx, "DELETE FROM download_partials WHERE media_key=?", mk)
+			}
+		}
+	}
+	return kept, removed
 }
 
 var _ = sql.ErrNoRows

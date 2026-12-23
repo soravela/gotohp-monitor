@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -22,9 +23,23 @@ type throttleProxy struct {
 	ln       net.Listener
 	upstream string
 	lim      *RateLimiter
+	meter    atomic.Pointer[speedMeter]
 	ctx      context.Context
 	cancel   context.CancelFunc
 	wg       sync.WaitGroup
+}
+
+func (p *throttleProxy) SetMeter(m *speedMeter) {
+	if p != nil {
+		p.meter.Store(m)
+	}
+}
+
+func (p *throttleProxy) currentMeter() *speedMeter {
+	if p == nil {
+		return nil
+	}
+	return p.meter.Load()
 }
 
 func startThrottleProxy(upstreamProxy string, lim *RateLimiter) (*throttleProxy, error) {
@@ -117,7 +132,7 @@ func (p *throttleProxy) handleConnect(client net.Conn, br *bufio.Reader, target 
 		if tcp, ok := upstreamConn.(*net.TCPConn); ok {
 			defer func() { _ = tcp.CloseWrite() }()
 		}
-		_, _ = throttledCopy(relayCtx, upstreamConn, br, p.lim)
+		_, _ = throttledCopyWithMeter(relayCtx, upstreamConn, br, p.lim, p.currentMeter())
 	}()
 	// Target -> Client (API responses): unthrottled.
 	go func() {
@@ -143,9 +158,10 @@ func (p *throttleProxy) handleConnect(client net.Conn, br *bufio.Reader, target 
 }
 
 type throttledReadCloser struct {
-	ctx context.Context
-	rc  io.ReadCloser
-	lim *RateLimiter
+	ctx   context.Context
+	rc    io.ReadCloser
+	lim   *RateLimiter
+	meter *speedMeter
 }
 
 func (t *throttledReadCloser) Read(b []byte) (int, error) {
@@ -153,6 +169,9 @@ func (t *throttledReadCloser) Read(b []byte) (int, error) {
 	if n > 0 {
 		if werr := t.lim.WaitN(t.ctx, n); werr != nil {
 			return n, werr
+		}
+		if t.meter != nil {
+			t.meter.Add(int64(n))
 		}
 	}
 	return n, err
@@ -178,7 +197,7 @@ func (p *throttleProxy) handleHTTP(client net.Conn, req *http.Request) {
 		outReq.URL.Host = req.Host
 	}
 	if req.Body != nil {
-		outReq.Body = &throttledReadCloser{ctx: p.ctx, rc: req.Body, lim: p.lim}
+		outReq.Body = &throttledReadCloser{ctx: p.ctx, rc: req.Body, lim: p.lim, meter: p.currentMeter()}
 	}
 	resp, err := tr.RoundTrip(outReq)
 	if err != nil {

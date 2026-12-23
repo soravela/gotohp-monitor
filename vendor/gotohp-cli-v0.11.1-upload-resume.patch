@@ -1,0 +1,2095 @@
+diff --git a/core/api.go b/core/api.go
+index ec79318..9850e38 100644
+--- a/core/api.go
++++ b/core/api.go
+@@ -3,12 +3,13 @@ package core
+ import (
+ 	"bytes"
+ 	"context"
++	"crypto/sha256"
++	"encoding/hex"
+ 	"errors"
+ 	"fmt"
+ 	"io"
+ 	"net/http"
+ 	"net/url"
+-	"os"
+ 	"strconv"
+ 	"strings"
+ 	"time"
+@@ -23,19 +24,24 @@ import (
+ const photosCreateMediaItemsEndpoint = "https://photosdata-pa.googleapis.com/6439526531001121323/16538846908252377752"
+ 
+ type Api struct {
+-	androidAPIVersion int64
+-	model             string
+-	make              string
+-	clientVersionCode int64
+-	userAgent         string
+-	language          string
+-	authData          string
+-	client            *http.Client
+-	authResponseCache map[string]string
+-	commitEndpoint    string
+-	commitRetryConfig *RetryConfig
+-	saver             bool
+-	useQuota          bool
++	androidAPIVersion  int64
++	model              string
++	make               string
++	clientVersionCode  int64
++	userAgent          string
++	language           string
++	authData           string
++	client             *http.Client
++	authResponseCache  map[string]string
++	commitEndpoint     string
++	commitRetryConfig  *RetryConfig
++	saver              bool
++	useQuota           bool
++	resumeDir          string
++	disableResume      bool
++	uploadChunkSize    int64
++	accountFingerprint string // prevents cross-account upload session reuse
++	uploadURLBase      string // optional override for uploadmedia/interactive endpoint (tests)
+ }
+ 
+ type AuthResponse struct {
+@@ -46,10 +52,12 @@ type AuthResponse struct {
+ // ApiOptions selects the account and per-run upload policy for an API client.
+ type ApiOptions struct {
+ 	// Account is the credential email to use; empty means the selected account.
+-	Account  string
+-	Proxy    string
+-	Saver    bool
+-	UseQuota bool
++	Account       string
++	Proxy         string
++	Saver         bool
++	UseQuota      bool
++	ResumeDir     string
++	DisableResume bool
+ }
+ 
+ // NewApi creates a client for the account in opts using the loaded credential store.
+@@ -82,6 +90,8 @@ func NewApi(opts ApiOptions) (*Api, error) {
+ 	}
+ 	api.saver = opts.Saver
+ 	api.useQuota = opts.UseQuota
++	api.resumeDir = strings.TrimSpace(opts.ResumeDir)
++	api.disableResume = opts.DisableResume
+ 	return api, nil
+ }
+ 
+@@ -96,14 +106,16 @@ func newAPIFromCredential(credentials string, proxy string) (*Api, error) {
+ 		return nil, fmt.Errorf("failed to create HTTP client: %w", err)
+ 	}
+ 
++	accountSum := sha256.Sum256([]byte(credentials))
+ 	api := &Api{
+-		androidAPIVersion: 28,
+-		model:             "Pixel XL",
+-		make:              "Google",
+-		clientVersionCode: 49029607,
+-		language:          params.Get("lang"),
+-		authData:          strings.TrimSpace(credentials),
+-		client:            client,
++		accountFingerprint: hex.EncodeToString(accountSum[:8]),
++		androidAPIVersion:  28,
++		model:              "Pixel XL",
++		make:               "Google",
++		clientVersionCode:  49029607,
++		language:           params.Get("lang"),
++		authData:           strings.TrimSpace(credentials),
++		client:             client,
+ 		authResponseCache: map[string]string{
+ 			"Expiry": "0",
+ 			"Auth":   "",
+@@ -235,8 +247,30 @@ func (a *Api) getAuthToken() (map[string]string, error) {
+ 	return parsedAuthResponse, nil
+ }
+ 
+-// Obtain a file upload token from the Google Photos API.
++// Obtain a file upload token from the Google Photos API, reusing a persisted
++// resumable upload session when one is still valid for the same content.
+ func (a *Api) GetUploadToken(shaHashB64 string, fileSize int64) (string, error) {
++	if !a.disableResume && fileSize > 0 {
++		if sess := a.loadUploadSessionByKey(shaHashB64, fileSize); sess != nil {
++			return sess.UploadID, nil
++		}
++	}
++	token, err := a.createUploadToken(shaHashB64, fileSize)
++	if err != nil {
++		return "", err
++	}
++	if !a.disableResume && fileSize > 0 {
++		a.saveUploadSession(&uploadSession{
++			Version:  uploadSessionVersion,
++			SHA1B64:  shaHashB64,
++			Size:     fileSize,
++			UploadID: token,
++		})
++	}
++	return token, nil
++}
++
++func (a *Api) createUploadToken(shaHashB64 string, fileSize int64) (string, error) {
+ 	// Create the protobuf message
+ 	protoBody := generated.GetUploadToken{
+ 		F1:            2,
+@@ -272,7 +306,7 @@ func (a *Api) GetUploadToken(shaHashB64 string, fileSize int64) (string, error)
+ 	// Create the request
+ 	req, err := http.NewRequest(
+ 		"POST",
+-		"https://photos.googleapis.com/data/upload/uploadmedia/interactive",
++		a.uploadInteractiveURL(),
+ 		bytes.NewReader(serializedData),
+ 	)
+ 	if err != nil {
+@@ -394,73 +428,7 @@ func (a *Api) UploadFile(ctx context.Context, filePath string, uploadToken strin
+ }
+ 
+ func (a *Api) UploadFileWithProgress(ctx context.Context, filePath string, uploadToken string, onProgress UploadProgressCallback) (ScottyFinalizeToken, error) {
+-	// Get file size first (needed for progress tracking)
+-	fileInfo, err := os.Stat(filePath)
+-	if err != nil {
+-		return ScottyFinalizeToken{}, fmt.Errorf("error getting file info: %w", err)
+-	}
+-	fileSize := fileInfo.Size()
+-
+-	uploadURL := "https://photos.googleapis.com/data/upload/uploadmedia/interactive?upload_id=" + uploadToken
+-	retryConfig := DefaultRetryConfig()
+-
+-	var lastErr error
+-	for attempt := 0; attempt <= retryConfig.MaxRetries; attempt++ {
+-		attemptNum := attempt + 1 // 1-based for display
+-
+-		// Check context before each attempt
+-		if ctx.Err() != nil {
+-			return ScottyFinalizeToken{}, ctx.Err()
+-		}
+-
+-		// Wait before retry (skip on first attempt)
+-		if attempt > 0 {
+-			delay := CalculateBackoff(attempt-1, retryConfig)
+-			select {
+-			case <-ctx.Done():
+-				return ScottyFinalizeToken{}, ctx.Err()
+-			case <-time.After(delay):
+-			}
+-		}
+-
+-		// Signal start of this attempt (resets progress on retry)
+-		if onProgress != nil {
+-			onProgress(0, fileSize, attemptNum)
+-		}
+-
+-		// Open file fresh for each attempt - this is the key to not loading into memory
+-		file, err := os.Open(filePath)
+-		if err != nil {
+-			return ScottyFinalizeToken{}, fmt.Errorf("error opening file: %w", err)
+-		}
+-
+-		// Wrap file in progress reader if callback provided
+-		var reader io.Reader = file
+-		if onProgress != nil {
+-			reader = NewProgressReader(file, fileSize, func(bytesRead, total int64) {
+-				onProgress(bytesRead, total, attemptNum)
+-			})
+-		}
+-
+-		result, err := a.doUploadRequest(ctx, uploadURL, reader)
+-		closeErr := file.Close() // Close file after request completes (success or fail)
+-		if err == nil && closeErr != nil {
+-			return ScottyFinalizeToken{}, fmt.Errorf("error closing file: %w", closeErr)
+-		}
+-
+-		if err == nil {
+-			return result, nil
+-		}
+-
+-		lastErr = err
+-
+-		// Don't retry on context cancellation
+-		if ctx.Err() != nil {
+-			return ScottyFinalizeToken{}, ctx.Err()
+-		}
+-	}
+-
+-	return ScottyFinalizeToken{}, fmt.Errorf("upload failed after %d attempts: %w", retryConfig.MaxRetries+1, lastErr)
++	return a.uploadFileWithProgressResumable(ctx, filePath, uploadToken, onProgress)
+ }
+ 
+ // doUploadRequest performs a single upload attempt
+diff --git a/core/livephoto_upload.go b/core/livephoto_upload.go
+index 3ba3866..e8ceae9 100644
+--- a/core/livephoto_upload.go
++++ b/core/livephoto_upload.go
+@@ -155,6 +155,12 @@ func uploadLivePhotoWithCallback(
+ 	if mediaKey == "" {
+ 		return "", false, fmt.Errorf("Live Photo media key not received")
+ 	}
++	if cleaner, ok := api.(interface {
++		CompleteUploadSessionByKey(string, int64)
++	}); ok {
++		cleaner.CompleteUploadSessionByKey(base64.StdEncoding.EncodeToString(photoSHA1), photoInfo.Size())
++		cleaner.CompleteUploadSessionByKey(base64.StdEncoding.EncodeToString(videoSHA1), videoInfo.Size())
++	}
+ 
+ 	if options.DeleteFromHost {
+ 		if err := removeLivePhotoFiles(pair); err != nil {
+@@ -231,6 +237,11 @@ func reconcileExistingLivePhoto(
+ 	if mediaKey == "" {
+ 		return "", fmt.Errorf("updated Live Photo media key not received")
+ 	}
++	if cleaner, ok := api.(interface {
++		CompleteUploadSessionByKey(string, int64)
++	}); ok {
++		cleaner.CompleteUploadSessionByKey(base64.StdEncoding.EncodeToString(videoSHA1), videoInfo.Size())
++	}
+ 	if options.DeleteFromHost {
+ 		if err := removeLivePhotoFiles(pair); err != nil {
+ 			return mediaKey, err
+diff --git a/core/upload.go b/core/upload.go
+index 39a0295..fb2598c 100644
+--- a/core/upload.go
++++ b/core/upload.go
+@@ -670,6 +670,7 @@ func uploadSingleFile(ctx context.Context, api *Api, filePath string, opts Uploa
+ 	if err != nil {
+ 		return "", fmt.Errorf("error committing file: %w", err)
+ 	}
++	api.CompleteUploadSessionByKey(sha1_hash_b64, fileInfo.Size())
+ 
+ 	if len(mediaKey) == 0 {
+ 		return "", fmt.Errorf("media key not received")
+diff --git a/core/upload_live_probe_test.go b/core/upload_live_probe_test.go
+new file mode 100644
+index 0000000..63eefd5
+--- /dev/null
++++ b/core/upload_live_probe_test.go
+@@ -0,0 +1,206 @@
++package core
++
++import (
++	"bytes"
++	"context"
++	"crypto/sha1"
++	"encoding/base64"
++	"errors"
++	"fmt"
++	"io"
++	"net/http"
++	"os"
++	"path/filepath"
++	"strings"
++	"sync/atomic"
++	"testing"
++	"time"
++)
++
++type dropAfterReader struct {
++	r         io.Reader
++	remaining int64
++}
++
++func (d *dropAfterReader) Read(p []byte) (int, error) {
++	if d.remaining <= 0 {
++		return 0, errors.New("simulated connection drop")
++	}
++	if int64(len(p)) > d.remaining {
++		p = p[:d.remaining]
++	}
++	n, err := d.r.Read(p)
++	d.remaining -= int64(n)
++	if err == io.EOF && d.remaining > 0 {
++		err = nil
++	}
++	return n, err
++}
++
++type dropRoundTripFunc func(*http.Request) (*http.Response, error)
++
++func (f dropRoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
++
++// TestLiveUploadResumeProbe verifies Google's interactive upload endpoint
++// behavior for status probes and Content-Range resume WITHOUT committing any
++// media item. It only runs when GOTOHP_LIVE_PROBE_CONFIG is set to a config file.
++func TestLiveUploadResumeProbe(t *testing.T) {
++	cfgPath := os.Getenv("GOTOHP_LIVE_PROBE_CONFIG")
++	if cfgPath == "" {
++		t.Skip("set GOTOHP_LIVE_PROBE_CONFIG to run live upload resume probe")
++	}
++	if err := LoadConfig(cfgPath); err != nil {
++		t.Fatalf("LoadConfig: %v", err)
++	}
++	proxy := os.Getenv("GOTOHP_LIVE_PROBE_PROXY")
++	api, err := NewApi(ApiOptions{Proxy: proxy, ResumeDir: t.TempDir()})
++	if err != nil {
++		t.Fatalf("NewApi: %v", err)
++	}
++	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
++	defer cancel()
++
++	payload := make([]byte, 1024*1024)
++	for i := range payload {
++		payload[i] = byte((i*17 + 3) % 251)
++	}
++	dir := t.TempDir()
++	filePath := filepath.Join(dir, "probe.bin")
++	if err := os.WriteFile(filePath, payload, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	sum := sha1.Sum(payload)
++	shaB64 := base64.StdEncoding.EncodeToString(sum[:])
++	size := int64(len(payload))
++
++	token, err := api.GetUploadToken(shaB64, size)
++	if err != nil {
++		t.Fatalf("GetUploadToken: %v", err)
++	}
++	t.Logf("got upload session (len=%d)", len(token))
++	uploadURL := api.uploadURLForToken(token)
++
++	// 1) Probe a fresh session, with header-level diagnostics.
++	rawProbe := func(label string) {
++		req, rerr := http.NewRequestWithContext(ctx, http.MethodPut, uploadURL, nil)
++		if rerr != nil {
++			t.Fatalf("%s: new request: %v", label, rerr)
++		}
++		req.ContentLength = 0
++		req.Header.Set("Content-Range", fmt.Sprintf("bytes */%d", size))
++		if herr := api.applyUploadHeaders(req); herr != nil {
++			t.Fatalf("%s: headers: %v", label, herr)
++		}
++		resp, rerr := api.uploadHTTPClient().Do(req)
++		if rerr != nil {
++			t.Logf("%s: request error: %v", label, rerr)
++			return
++		}
++		body, _ := io.ReadAll(resp.Body)
++		_ = resp.Body.Close()
++		t.Logf("%s: status=%d range=%q xoff=%q xsize=%q body=%q", label, resp.StatusCode,
++			resp.Header.Get("Range"), resp.Header.Get("X-Goog-Upload-Offset"),
++			resp.Header.Get("X-Goog-Upload-Size-Received"), string(body))
++	}
++	rawProbe("fresh raw probe")
++	off, tok, perr := api.probeUploadStatus(ctx, uploadURL, size)
++	t.Logf("fresh probe: offset=%d token=%v err=%v", off, tok != nil, perr)
++
++	// 2) Send an explicit first chunk (multiple of 256 KiB) via Content-Range
++	// and inspect response.
++	half := size / 2
++	req, err := http.NewRequestWithContext(ctx, http.MethodPut, uploadURL, bytes.NewReader(payload[:half]))
++	if err != nil {
++		t.Fatal(err)
++	}
++	req.ContentLength = half
++	req.Header.Set("Content-Range", fmt.Sprintf("bytes 0-%d/%d", half-1, size))
++	if err := api.applyUploadHeaders(req); err != nil {
++		t.Fatal(err)
++	}
++	resp, err := api.uploadHTTPClient().Do(req)
++	if err != nil {
++		t.Fatalf("first half PUT: %v", err)
++	}
++	body, _ := io.ReadAll(resp.Body)
++	_ = resp.Body.Close()
++	t.Logf("first half PUT: status=%d range=%q xoff=%q xsize=%q body=%q",
++		resp.StatusCode, resp.Header.Get("Range"), resp.Header.Get("X-Goog-Upload-Offset"),
++		resp.Header.Get("X-Goog-Upload-Size-Received"), string(body))
++
++	// 3) Probe again after the half upload.
++	rawProbe("post-half raw probe")
++	off2, tok2, perr2 := api.probeUploadStatus(ctx, uploadURL, size)
++	t.Logf("post-half probe: offset=%d token=%v err=%v", off2, tok2 != nil, perr2)
++
++	// Only continue with ranged PUT if the server actually acknowledged partial
++	// receipt (308 + offset). If it already returned a finalize token for the
++	// half body, the endpoint does not support ranged uploads.
++	if resp.StatusCode != http.StatusPermanentRedirect {
++		t.Logf("first half PUT status=%d (not 308), stopping probe", resp.StatusCode)
++		return
++	}
++	if perr2 != nil || off2 <= 0 || off2 >= size {
++		t.Logf("post-half probe not resumable (offset=%d err=%v), stopping probe", off2, perr2)
++		return
++	}
++
++	// 4) Complete the remaining bytes via ranged PUT and print success shape.
++	resumed, newOffset, err := api.doResumableUploadPUT(ctx, uploadURL, filePath, size, off2, true, 2, nil)
++	if err != nil {
++		t.Fatalf("resume remaining PUT failed after half: %v (newOffset=%d first status=%d)", err, newOffset, resp.StatusCode)
++	}
++	t.Logf("resume remaining OK: token_len=%d", len(resumed.Raw))
++
++	// 5) Simulate a real mid-chunk connection drop on a fresh session and let
++	// UploadFileWithProgress recover automatically through probe + ranged resume.
++	payload2 := make([]byte, 1536*1024)
++	for i := range payload2 {
++		payload2[i] = byte((i*29 + 7) % 251)
++	}
++	filePath2 := filepath.Join(dir, "probe2.bin")
++	if werr := os.WriteFile(filePath2, payload2, 0o600); werr != nil {
++		t.Fatal(werr)
++	}
++	sum2 := sha1.Sum(payload2)
++	size2 := int64(len(payload2))
++	shaB64_2 := base64.StdEncoding.EncodeToString(sum2[:])
++	api.uploadChunkSize = 512 * 1024
++	token2, terr := api.GetUploadToken(shaB64_2, size2)
++	if terr != nil {
++		t.Fatalf("GetUploadToken #2: %v", terr)
++	}
++
++	baseTransport := api.client.Transport
++	if baseTransport == nil {
++		baseTransport = http.DefaultTransport
++	}
++	var dropped atomic.Bool
++	api.client = &http.Client{Transport: dropRoundTripFunc(func(req *http.Request) (*http.Response, error) {
++		if req.Method == http.MethodPut && strings.HasPrefix(req.Header.Get("Content-Range"), "bytes 524288-") && dropped.CompareAndSwap(false, true) {
++			orig := req.Body
++			clone := req.Clone(req.Context())
++			clone.Body = io.NopCloser(&dropAfterReader{r: orig, remaining: 64 * 1024})
++			clone.ContentLength = req.ContentLength
++			resp, rerr := baseTransport.RoundTrip(clone)
++			if resp != nil {
++				_ = resp.Body.Close()
++			}
++			if orig != nil {
++				_ = orig.Close()
++			}
++			if rerr != nil {
++				return nil, rerr
++			}
++			return nil, errors.New("simulated connection drop during second chunk")
++		}
++		return baseTransport.RoundTrip(req)
++	})}
++
++	resumed2, uerr := api.UploadFileWithProgress(ctx, filePath2, token2, nil)
++	if uerr != nil {
++		t.Fatalf("UploadFileWithProgress after simulated drop: %v", uerr)
++	}
++	t.Logf("automatic chunk-resume OK: dropped=%v token_len=%d", dropped.Load(), len(resumed2.Raw))
++	api.CompleteUploadSessionByKey(shaB64_2, size2)
++}
+diff --git a/core/upload_resume.go b/core/upload_resume.go
+new file mode 100644
+index 0000000..2011e08
+--- /dev/null
++++ b/core/upload_resume.go
+@@ -0,0 +1,454 @@
++package core
++
++import (
++	"context"
++	"encoding/base64"
++	"errors"
++	"fmt"
++	"io"
++	"net/http"
++	"net/url"
++	"os"
++	"strconv"
++	"strings"
++	"time"
++)
++
++var (
++	errUploadChunkIncomplete  = errors.New("upload chunk incomplete")
++	errUploadSessionExpired   = errors.New("upload session expired")
++	errUploadProbeUnsupported = errors.New("upload resume probe unsupported")
++)
++
++type httpStatusError struct {
++	StatusCode int
++	Body       string
++}
++
++func (e *httpStatusError) Error() string {
++	return fmt.Sprintf("request failed with status %d: %s", e.StatusCode, e.Body)
++}
++
++// defaultUploadChunkSize is the amount of data sent in each ranged PUT.
++// Google's resumable upload protocol requires non-final chunks to be multiples
++// of 256 KiB; 8 MiB keeps HTTP overhead low while limiting lost progress on a
++// dropped connection to at most one chunk.
++const defaultUploadChunkSize int64 = 8 * 1024 * 1024
++
++func (a *Api) uploadChunkBytes() int64 {
++	if a != nil && a.uploadChunkSize > 0 {
++		return a.uploadChunkSize
++	}
++	return defaultUploadChunkSize
++}
++
++func (a *Api) uploadInteractiveURL() string {
++	if a != nil && strings.TrimSpace(a.uploadURLBase) != "" {
++		return a.uploadURLBase
++	}
++	return "https://photos.googleapis.com/data/upload/uploadmedia/interactive"
++}
++
++func (a *Api) uploadURLForToken(token string) string {
++	return a.uploadInteractiveURL() + "?upload_id=" + url.QueryEscape(token)
++}
++
++// uploadHTTPClient returns a shallow client copy that never auto-follows
++// 307/308 redirects, because 308 is meaningful resume state for GUpload.
++func (a *Api) uploadHTTPClient() *http.Client {
++	if a == nil || a.client == nil {
++		return http.DefaultClient
++	}
++	c := *a.client
++	c.CheckRedirect = func(*http.Request, []*http.Request) error {
++		return http.ErrUseLastResponse
++	}
++	return &c
++}
++
++func (a *Api) applyUploadHeaders(req *http.Request) error {
++	bearerToken, err := a.BearerToken()
++	if err != nil {
++		return fmt.Errorf("failed to get bearer token: %w", err)
++	}
++	req.Header.Set("Accept-Encoding", "gzip")
++	req.Header.Set("Accept-Language", a.language)
++	req.Header.Set("User-Agent", a.userAgent)
++	req.Header.Set("Authorization", "Bearer "+bearerToken)
++	return nil
++}
++
++// parseUploadOffset extracts the next byte offset from a resumable upload response.
++func parseUploadOffset(resp *http.Response) (int64, bool) {
++	if resp == nil {
++		return 0, false
++	}
++	raw := strings.TrimSpace(resp.Header.Get("Range"))
++	if raw != "" {
++		raw = strings.TrimSpace(strings.TrimPrefix(raw, "bytes"))
++		raw = strings.TrimSpace(strings.TrimPrefix(raw, "="))
++		parts := strings.SplitN(raw, "-", 2)
++		if len(parts) == 2 {
++			if end, err := strconv.ParseInt(strings.TrimSpace(parts[1]), 10, 64); err == nil && end >= 0 {
++				return end + 1, true
++			}
++		}
++	}
++	for _, key := range []string{"X-Goog-Upload-Offset", "X-Goog-Upload-Size-Received"} {
++		if v := strings.TrimSpace(resp.Header.Get(key)); v != "" {
++			if n, err := strconv.ParseInt(v, 10, 64); err == nil && n >= 0 {
++				return n, true
++			}
++		}
++	}
++	return 0, false
++}
++
++// probeUploadStatus asks the resumable session how many bytes Google has accepted.
++func (a *Api) probeUploadStatus(ctx context.Context, uploadURL string, fileSize int64) (int64, *ScottyFinalizeToken, error) {
++	req, err := http.NewRequestWithContext(ctx, http.MethodPut, uploadURL, nil)
++	if err != nil {
++		return 0, nil, err
++	}
++	req.ContentLength = 0
++	req.Header.Set("Content-Range", fmt.Sprintf("bytes */%d", fileSize))
++	if err := a.applyUploadHeaders(req); err != nil {
++		return 0, nil, err
++	}
++	resp, err := a.uploadHTTPClient().Do(req)
++	if err != nil {
++		return 0, nil, fmt.Errorf("request failed: %w", err)
++	}
++	defer func() { _ = resp.Body.Close() }()
++
++	switch resp.StatusCode {
++	case http.StatusPermanentRedirect: // 308 Resume Incomplete
++		if off, ok := parseUploadOffset(resp); ok {
++			if off < 0 || off > fileSize {
++				return 0, nil, errUploadProbeUnsupported
++			}
++			return off, nil, nil
++		}
++		// 308 without Range indicates zero bytes received on GUpload sessions.
++		return 0, nil, nil
++	case http.StatusOK, http.StatusCreated:
++		bodyBytes, rerr := ReadResponseBody(resp)
++		if rerr != nil {
++			return 0, nil, fmt.Errorf("failed to read probe response: %w", rerr)
++		}
++		if len(bodyBytes) == 0 {
++			return 0, nil, errUploadProbeUnsupported
++		}
++		tok, perr := ParseScottyFinalizeToken(bodyBytes)
++		if perr != nil {
++			return 0, nil, errUploadProbeUnsupported
++		}
++		return fileSize, &tok, nil
++	case http.StatusNotFound, http.StatusGone:
++		return 0, nil, errUploadSessionExpired
++	case http.StatusBadRequest, http.StatusMethodNotAllowed, http.StatusLengthRequired, http.StatusNotImplemented:
++		return 0, nil, errUploadProbeUnsupported
++	default:
++		bodyBytes, _ := ReadResponseBody(resp)
++		return 0, nil, fmt.Errorf("request failed with status %d: %s", resp.StatusCode, string(bodyBytes))
++	}
++}
++
++func (a *Api) uploadFileWithProgressResumable(ctx context.Context, filePath string, uploadToken string, onProgress UploadProgressCallback) (ScottyFinalizeToken, error) {
++	fileInfo, err := os.Stat(filePath)
++	if err != nil {
++		return ScottyFinalizeToken{}, fmt.Errorf("error getting file info: %w", err)
++	}
++	fileSize := fileInfo.Size()
++
++	var sess *uploadSession
++	if !a.disableResume {
++		sess = a.findUploadSessionByUploadID(uploadToken)
++		if sess != nil && (sess.Size != fileSize || sess.UploadID != uploadToken) {
++			sess = nil
++		}
++	}
++	if sess != nil && len(sess.FinalizeToken) > 0 {
++		hash, herr := CalculateSHA1(ctx, filePath)
++		if herr != nil {
++			return ScottyFinalizeToken{}, herr
++		}
++		if base64.StdEncoding.EncodeToString(hash) == sess.SHA1B64 && sess.Size == fileSize {
++			if tok, perr := ParseScottyFinalizeToken(sess.FinalizeToken); perr == nil {
++				if onProgress != nil {
++					onProgress(fileSize, fileSize, 1)
++				}
++				return tok, nil
++			}
++			// Cached finalize token is corrupted; clear it and re-upload cleanly.
++			sess.FinalizeToken = nil
++			sess.Offset = 0
++			sess.Attempted = false
++			a.saveUploadSession(sess)
++		} else {
++			a.deleteUploadSessionByUploadID(sess.UploadID)
++			return ScottyFinalizeToken{}, errors.New("file content changed since upload session began")
++		}
++	}
++
++	currentToken := uploadToken
++	offset := int64(0)
++	if sess != nil && sess.Offset > 0 && sess.Offset <= fileSize {
++		offset = sess.Offset
++	}
++	needProbe := sess != nil && (offset > 0 || sess.Attempted)
++	legacyFallback := false
++	noRangeFallback := false
++	noProgress308 := 0
++	retryConfig := DefaultRetryConfig()
++	failures := 0
++	steps := int64(0)
++	maxSteps := (fileSize/a.uploadChunkBytes()+1)*4 + 2000
++	var lastErr error
++
++	refreshSession := func() error {
++		if sess == nil || strings.TrimSpace(sess.SHA1B64) == "" {
++			return errUploadSessionExpired
++		}
++		newID, terr := a.createUploadToken(sess.SHA1B64, fileSize)
++		if terr != nil {
++			return terr
++		}
++		currentToken = newID
++		sess.UploadID = newID
++		sess.Offset = 0
++		sess.Attempted = false
++		sess.FinalizeToken = nil
++		a.saveUploadSession(sess)
++		offset = 0
++		needProbe = false
++		failures = 0
++		return nil
++	}
++
++	for {
++		steps++
++		if steps > maxSteps {
++			if lastErr == nil {
++				lastErr = errors.New("upload made too many resume attempts")
++			}
++			break
++		}
++		if ctx.Err() != nil {
++			return ScottyFinalizeToken{}, ctx.Err()
++		}
++		if failures > retryConfig.MaxRetries {
++			break
++		}
++		if failures > 0 {
++			delay := CalculateBackoff(failures-1, retryConfig)
++			select {
++			case <-ctx.Done():
++				return ScottyFinalizeToken{}, ctx.Err()
++			case <-time.After(delay):
++			}
++		}
++		attemptNum := failures + 1
++		uploadURL := a.uploadURLForToken(currentToken)
++
++		if needProbe {
++			probedOffset, completedTok, perr := a.probeUploadStatus(ctx, uploadURL, fileSize)
++			switch {
++			case perr == nil && completedTok != nil:
++				if sess != nil {
++					sess.FinalizeToken = completedTok.Raw
++					sess.Offset = fileSize
++					sess.Attempted = false
++					a.saveUploadSession(sess)
++				}
++				if onProgress != nil {
++					onProgress(fileSize, fileSize, attemptNum)
++				}
++				return *completedTok, nil
++			case perr == nil:
++				if probedOffset < 0 || probedOffset > fileSize {
++					probedOffset = 0
++				}
++				if probedOffset == fileSize && fileSize > 0 {
++					// All bytes reached Google but no finalize token came back:
++					// open a fresh session rather than uploading nothing or re-finalizing blindly.
++					if rerr := refreshSession(); rerr != nil {
++						return ScottyFinalizeToken{}, fmt.Errorf("upload complete but finalize token missing: %w", rerr)
++					}
++					continue
++				}
++				if probedOffset > offset {
++					failures = 0
++				}
++				offset = probedOffset
++				needProbe = false
++				if sess != nil {
++					sess.Offset = offset
++					a.saveUploadSession(sess)
++				}
++			case errors.Is(perr, errUploadProbeUnsupported):
++				needProbe = false
++				legacyFallback = true
++				noRangeFallback = true
++				offset = 0
++				if sess != nil {
++					sess.Offset = 0
++					a.saveUploadSession(sess)
++				}
++			case errors.Is(perr, errUploadSessionExpired):
++				if rerr := refreshSession(); rerr != nil {
++					return ScottyFinalizeToken{}, perr
++				}
++				continue
++			default:
++				lastErr = perr
++				failures++
++				needProbe = true
++				continue
++			}
++		}
++
++		if sess != nil {
++			sess.Attempted = true
++			a.saveUploadSession(sess)
++		}
++		ranged := !legacyFallback && !noRangeFallback && fileSize > 0
++		tok, newOffset, reqErr := a.doResumableUploadPUT(ctx, a.uploadURLForToken(currentToken), filePath, fileSize, offset, ranged, attemptNum, onProgress)
++		if reqErr == nil {
++			if sess != nil {
++				sess.FinalizeToken = tok.Raw
++				sess.Offset = fileSize
++				sess.Attempted = false
++				a.saveUploadSession(sess)
++			}
++			if onProgress != nil {
++				onProgress(fileSize, fileSize, attemptNum)
++			}
++			return tok, nil
++		}
++		if errors.Is(reqErr, errUploadChunkIncomplete) {
++			if newOffset > offset && newOffset <= fileSize {
++				offset = newOffset
++				failures = 0
++				noProgress308 = 0
++				// If the server acknowledged every byte but did not return a
++				// finalize token, probe once to collect it.
++				needProbe = offset == fileSize
++				if sess != nil {
++					sess.Offset = offset
++					a.saveUploadSession(sess)
++				}
++				continue
++			}
++			lastErr = fmt.Errorf("resumable upload made no progress at offset %d", offset)
++			failures++
++			needProbe = true
++			continue
++		}
++		if errors.Is(reqErr, errUploadSessionExpired) {
++			if rerr := refreshSession(); rerr != nil {
++				return ScottyFinalizeToken{}, reqErr
++			}
++			continue
++		}
++		var statusErr *httpStatusError
++		if errors.As(reqErr, &statusErr) && statusErr.StatusCode == http.StatusBadRequest && !legacyFallback {
++			legacyFallback = true
++			noRangeFallback = true
++			offset = 0
++			if sess != nil {
++				sess.Offset = 0
++				a.saveUploadSession(sess)
++			}
++			continue
++		}
++		if strings.Contains(reqErr.Error(), "308 without offset") {
++			noProgress308++
++			if noProgress308 >= 3 {
++				return ScottyFinalizeToken{}, fmt.Errorf("resumable upload returned 308 without offset %d times: %w", noProgress308, reqErr)
++			}
++		}
++		lastErr = reqErr
++		failures++
++		needProbe = true
++	}
++	if lastErr == nil {
++		lastErr = errors.New("upload failed")
++	}
++	return ScottyFinalizeToken{}, fmt.Errorf("upload failed after %d attempts: %w", retryConfig.MaxRetries+1, lastErr)
++}
++
++func (a *Api) doResumableUploadPUT(ctx context.Context, uploadURL, filePath string, fileSize, offset int64, ranged bool, attemptNum int, onProgress UploadProgressCallback) (ScottyFinalizeToken, int64, error) {
++	file, err := os.Open(filePath)
++	if err != nil {
++		return ScottyFinalizeToken{}, offset, fmt.Errorf("error opening file: %w", err)
++	}
++	defer func() { _ = file.Close() }()
++
++	var body io.Reader
++	contentLength := int64(-1)
++	var chunkEnd int64
++	if ranged {
++		if offset < 0 || offset >= fileSize {
++			return ScottyFinalizeToken{}, offset, fmt.Errorf("invalid resume offset %d for file size %d", offset, fileSize)
++		}
++		chunkEnd = offset + a.uploadChunkBytes()
++		if chunkEnd > fileSize {
++			chunkEnd = fileSize
++		}
++		chunkLen := chunkEnd - offset
++		body = io.NewSectionReader(file, offset, chunkLen)
++		contentLength = chunkLen
++	} else {
++		body = file
++	}
++	if onProgress != nil {
++		onProgress(offset, fileSize, attemptNum)
++		base := offset
++		body = NewProgressReader(body, contentLength, func(bytesRead, _ int64) {
++			onProgress(base+bytesRead, fileSize, attemptNum)
++		})
++	}
++	req, err := http.NewRequestWithContext(ctx, http.MethodPut, uploadURL, body)
++	if err != nil {
++		return ScottyFinalizeToken{}, offset, fmt.Errorf("error creating request: %w", err)
++	}
++	if ranged {
++		req.ContentLength = contentLength
++		req.Header.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", offset, chunkEnd-1, fileSize))
++	} else {
++		req.ContentLength = -1
++	}
++	if err := a.applyUploadHeaders(req); err != nil {
++		return ScottyFinalizeToken{}, offset, err
++	}
++	resp, err := a.uploadHTTPClient().Do(req)
++	if err != nil {
++		return ScottyFinalizeToken{}, offset, fmt.Errorf("request failed: %w", err)
++	}
++	defer func() { _ = resp.Body.Close() }()
++
++	switch resp.StatusCode {
++	case http.StatusOK, http.StatusCreated:
++		bodyBytes, rerr := ReadResponseBody(resp)
++		if rerr != nil {
++			return ScottyFinalizeToken{}, offset, fmt.Errorf("failed to read response body: %w", rerr)
++		}
++		tok, perr := ParseScottyFinalizeToken(bodyBytes)
++		if perr != nil {
++			return ScottyFinalizeToken{}, offset, fmt.Errorf("invalid upload finalize response: %w", perr)
++		}
++		return tok, fileSize, nil
++	case http.StatusPermanentRedirect: // 308 Resume Incomplete
++		newOffset, ok := parseUploadOffset(resp)
++		if !ok {
++			return ScottyFinalizeToken{}, offset, fmt.Errorf("resumable upload returned 308 without offset")
++		}
++		return ScottyFinalizeToken{}, newOffset, errUploadChunkIncomplete
++	case http.StatusNotFound, http.StatusGone:
++		return ScottyFinalizeToken{}, offset, errUploadSessionExpired
++	default:
++		bodyBytes, _ := ReadResponseBody(resp)
++		return ScottyFinalizeToken{}, offset, &httpStatusError{StatusCode: resp.StatusCode, Body: string(bodyBytes)}
++	}
++}
+diff --git a/core/upload_resume_test.go b/core/upload_resume_test.go
+new file mode 100644
+index 0000000..d9d3e79
+--- /dev/null
++++ b/core/upload_resume_test.go
+@@ -0,0 +1,479 @@
++package core
++
++import (
++	"bytes"
++	"context"
++	"crypto/sha1"
++	"encoding/base64"
++	"fmt"
++	"io"
++	"net/http"
++	"net/http/httptest"
++	"os"
++	"path/filepath"
++	"strings"
++	"sync"
++	"sync/atomic"
++	"testing"
++
++	"google.golang.org/protobuf/encoding/protowire"
++)
++
++func makeTestFinalizeToken(payload []byte) []byte {
++	var raw []byte
++	raw = protowire.AppendTag(raw, 1, protowire.VarintType)
++	raw = protowire.AppendVarint(raw, 2)
++	raw = protowire.AppendTag(raw, 2, protowire.BytesType)
++	raw = protowire.AppendBytes(raw, payload)
++	return raw
++}
++
++func newResumeTestApi(serverURL, resumeDir string) *Api {
++	return &Api{
++		androidAPIVersion: 28,
++		model:             "Pixel XL",
++		make:              "Google",
++		clientVersionCode: 49029607,
++		language:          "en-US",
++		client:            &http.Client{},
++		authResponseCache: map[string]string{"Expiry": "9999999999", "Auth": "test-bearer"},
++		resumeDir:         resumeDir,
++		uploadURLBase:     serverURL + "/interactive",
++	}
++}
++
++func TestParseUploadOffset(t *testing.T) {
++	resp := &http.Response{Header: http.Header{}}
++	resp.Header.Set("Range", "bytes=0-123")
++	if off, ok := parseUploadOffset(resp); !ok || off != 124 {
++		t.Fatalf("parseUploadOffset(Range bytes=0-123) = (%d,%v), want (124,true)", off, ok)
++	}
++	resp.Header = http.Header{}
++	resp.Header.Set("X-Goog-Upload-Offset", "500")
++	if off, ok := parseUploadOffset(resp); !ok || off != 500 {
++		t.Fatalf("parseUploadOffset(X-Goog-Upload-Offset) = (%d,%v), want (500,true)", off, ok)
++	}
++	resp.Header = http.Header{}
++	if _, ok := parseUploadOffset(resp); ok {
++		t.Fatal("parseUploadOffset(empty) should return false")
++	}
++}
++
++func TestGetUploadTokenReusesPersistedSession(t *testing.T) {
++	var postCount atomic.Int32
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		if r.Method != http.MethodPost {
++			w.WriteHeader(http.StatusMethodNotAllowed)
++			return
++		}
++		n := postCount.Add(1)
++		w.Header().Set("X-GUploader-UploadID", fmt.Sprintf("upload-%d", n))
++		w.WriteHeader(http.StatusOK)
++	}))
++	defer srv.Close()
++
++	resumeDir := t.TempDir()
++	api := newResumeTestApi(srv.URL, resumeDir)
++	tok1, err := api.GetUploadToken("sha-one", 12345)
++	if err != nil || tok1 != "upload-1" {
++		t.Fatalf("GetUploadToken first = (%q,%v), want (upload-1,nil)", tok1, err)
++	}
++	tok2, err := api.GetUploadToken("sha-one", 12345)
++	if err != nil || tok2 != "upload-1" {
++		t.Fatalf("GetUploadToken second = (%q,%v), want cached upload-1", tok2, err)
++	}
++	if postCount.Load() != 1 {
++		t.Fatalf("POST count = %d, want 1 (cached session)", postCount.Load())
++	}
++	// A fresh Api instance (simulating process restart) must still reuse the persisted session.
++	api2 := newResumeTestApi(srv.URL, resumeDir)
++	tok3, err := api2.GetUploadToken("sha-one", 12345)
++	if err != nil || tok3 != "upload-1" || postCount.Load() != 1 {
++		t.Fatalf("persisted session reuse = (%q,%v) posts=%d, want upload-1/nil/1", tok3, err, postCount.Load())
++	}
++	// Different size/content must allocate a new upload session.
++	tok4, err := api2.GetUploadToken("sha-one", 999)
++	if err != nil || tok4 != "upload-2" || postCount.Load() != 2 {
++		t.Fatalf("new key token = (%q,%v) posts=%d, want upload-2/nil/2", tok4, err, postCount.Load())
++	}
++}
++
++func TestResumableUploadResumesAfterMidStreamDropAndCachesFinalizeToken(t *testing.T) {
++	payload := bytes.Repeat([]byte("0123456789abcdef"), 64*1024) // 1 MiB
++	cut := 32 * 1024
++	finalizeRaw := makeTestFinalizeToken([]byte("finalize-ok"))
++
++	var mu sync.Mutex
++	var received []byte
++	var postCount int
++	var putCount int
++	var probeCount int
++	var dropDone bool
++	var sawResumeChunk bool
++
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		switch r.Method {
++		case http.MethodPost:
++			mu.Lock()
++			postCount++
++			mu.Unlock()
++			w.Header().Set("X-GUploader-UploadID", "upload-1")
++			w.WriteHeader(http.StatusOK)
++		case http.MethodPut:
++			cr := r.Header.Get("Content-Range")
++			mu.Lock()
++			putCount++
++			mu.Unlock()
++			if strings.HasPrefix(cr, "bytes */") {
++				mu.Lock()
++				probeCount++
++				off := len(received)
++				mu.Unlock()
++				if off > 0 {
++					w.Header().Set("Range", fmt.Sprintf("bytes=0-%d", off-1))
++				}
++				w.WriteHeader(http.StatusPermanentRedirect) // 308
++				return
++			}
++			var start, end, total int64
++			if _, err := fmt.Sscanf(cr, "bytes %d-%d/%d", &start, &end, &total); err != nil {
++				w.WriteHeader(http.StatusBadRequest)
++				return
++			}
++			mu.Lock()
++			cur := int64(len(received))
++			wasDropped := dropDone
++			shouldDrop := !dropDone && cur == 256*1024
++			if shouldDrop {
++				dropDone = true
++			}
++			if wasDropped && start == 256*1024 && cur == 256*1024 {
++				sawResumeChunk = true
++			}
++			mu.Unlock()
++			if total != int64(len(payload)) || start != cur {
++				t.Errorf("Content-Range = %q, server offset = %d", cr, cur)
++				w.WriteHeader(http.StatusBadRequest)
++				return
++			}
++			if shouldDrop {
++				// Drop mid-chunk: read a little and close without committing.
++				part := make([]byte, cut)
++				_, _ = io.ReadFull(r.Body, part)
++				if hj, ok := w.(http.Hijacker); ok {
++					conn, _, err := hj.Hijack()
++					if err == nil {
++						_ = conn.Close()
++						return
++					}
++				}
++				w.WriteHeader(http.StatusInternalServerError)
++				return
++			}
++			body, _ := io.ReadAll(r.Body)
++			mu.Lock()
++			received = append(received, body...)
++			got := len(received)
++			mu.Unlock()
++			if got == len(payload) {
++				_, _ = w.Write(finalizeRaw)
++				return
++			}
++			w.Header().Set("Range", fmt.Sprintf("bytes=0-%d", got-1))
++			w.WriteHeader(http.StatusPermanentRedirect)
++			return
++		default:
++			w.WriteHeader(http.StatusMethodNotAllowed)
++		}
++	}))
++	defer srv.Close()
++
++	dir := t.TempDir()
++	filePath := filepath.Join(dir, "big.mp4")
++	if err := os.WriteFile(filePath, payload, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	api := newResumeTestApi(srv.URL, filepath.Join(dir, "sessions"))
++	api.uploadChunkSize = 256 * 1024
++	sum := sha1.Sum(payload)
++	shaB64 := base64.StdEncoding.EncodeToString(sum[:])
++	token, err := api.GetUploadToken(shaB64, int64(len(payload)))
++	if err != nil || token != "upload-1" {
++		t.Fatalf("GetUploadToken = (%q,%v)", token, err)
++	}
++	var maxProgress atomic.Int64
++	tok, err := api.UploadFileWithProgress(context.Background(), filePath, token, func(uploaded, total int64, attempt int) {
++		if uploaded > maxProgress.Load() {
++			maxProgress.Store(uploaded)
++		}
++	})
++	if err != nil {
++		t.Fatalf("UploadFileWithProgress: %v", err)
++	}
++	if !bytes.Equal(tok.Raw, finalizeRaw) {
++		t.Fatalf("finalize token mismatch")
++	}
++	mu.Lock()
++	got := append([]byte(nil), received...)
++	pCount, probe, didDrop, resumed := postCount, probeCount, dropDone, sawResumeChunk
++	mu.Unlock()
++	if !bytes.Equal(got, payload) {
++		t.Fatalf("server received %d bytes, want %d (data mismatch)", len(got), len(payload))
++	}
++	if !didDrop || !resumed || probe == 0 {
++		t.Fatalf("expected chunked resume after drop: dropped=%v resumed=%v probeCount=%d", didDrop, resumed, probe)
++	}
++	if pCount != 1 {
++		t.Fatalf("token POST count = %d, want 1", pCount)
++	}
++	if maxProgress.Load() != int64(len(payload)) {
++		t.Fatalf("max reported progress = %d, want %d", maxProgress.Load(), len(payload))
++	}
++	// Finalize token must be cached in session so a commit retry does not re-upload.
++	sess := api.loadUploadSessionByKey(shaB64, int64(len(payload)))
++	if sess == nil || !bytes.Equal(sess.FinalizeToken, finalizeRaw) {
++		t.Fatalf("session did not cache finalize token: %+v", sess)
++	}
++	mu.Lock()
++	putsBefore := putCount
++	mu.Unlock()
++	tok2, err := api.UploadFileWithProgress(context.Background(), filePath, token, nil)
++	if err != nil || !bytes.Equal(tok2.Raw, finalizeRaw) {
++		t.Fatalf("cached finalize retry = (%q,%v)", tok2.Raw, err)
++	}
++	mu.Lock()
++	putsAfter := putCount
++	mu.Unlock()
++	if putsAfter != putsBefore {
++		t.Fatalf("cached finalize token still issued %d extra PUTs", putsAfter-putsBefore)
++	}
++	api.CompleteUploadSessionByKey(shaB64, int64(len(payload)))
++	if api.loadUploadSessionByKey(shaB64, int64(len(payload))) != nil {
++		t.Fatal("session should be removed after commit completion")
++	}
++}
++
++func TestResumableUploadRefreshesExpiredSession(t *testing.T) {
++	payload := []byte("expired-session-payload")
++	finalizeRaw := makeTestFinalizeToken([]byte("ok-new-session"))
++
++	var postCount atomic.Int32
++	var putMethods []string
++	var mu sync.Mutex
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		switch r.Method {
++		case http.MethodPost:
++			n := postCount.Add(1)
++			w.Header().Set("X-GUploader-UploadID", fmt.Sprintf("upload-%d", n))
++			w.WriteHeader(http.StatusOK)
++		case http.MethodPut:
++			cr := r.Header.Get("Content-Range")
++			mu.Lock()
++			putMethods = append(putMethods, r.URL.Query().Get("upload_id")+"|"+cr)
++			mu.Unlock()
++			if r.URL.Query().Get("upload_id") == "upload-old" && strings.HasPrefix(cr, "bytes */") {
++				w.WriteHeader(http.StatusNotFound)
++				return
++			}
++			if r.URL.Query().Get("upload_id") == "upload-1" && strings.HasPrefix(cr, "bytes 0-") {
++				_, _ = io.ReadAll(r.Body)
++				_, _ = w.Write(finalizeRaw)
++				return
++			}
++			w.WriteHeader(http.StatusBadRequest)
++		}
++	}))
++	defer srv.Close()
++
++	dir := t.TempDir()
++	filePath := filepath.Join(dir, "clip.mp4")
++	if err := os.WriteFile(filePath, payload, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	api := newResumeTestApi(srv.URL, filepath.Join(dir, "sessions"))
++	// Seed a stale attempted session for this file.
++	api.saveUploadSession(&uploadSession{
++		SHA1B64: "sha-exp", Size: int64(len(payload)), UploadID: "upload-old", Attempted: true,
++	})
++	tok, err := api.UploadFileWithProgress(context.Background(), filePath, "upload-old", nil)
++	if err != nil {
++		t.Fatalf("UploadFileWithProgress: %v", err)
++	}
++	if !bytes.Equal(tok.Raw, finalizeRaw) {
++		t.Fatalf("unexpected finalize token")
++	}
++	if postCount.Load() != 1 {
++		t.Fatalf("refresh token posts = %d, want 1", postCount.Load())
++	}
++	mu.Lock()
++	methods := append([]string(nil), putMethods...)
++	mu.Unlock()
++	if len(methods) < 2 || !strings.HasPrefix(methods[0], "upload-old|bytes */") || !strings.HasPrefix(methods[len(methods)-1], "upload-1|bytes 0-") {
++		t.Fatalf("unexpected PUT sequence: %v", methods)
++	}
++}
++
++func TestResumableUploadFallsBackWhenProbeUnsupported(t *testing.T) {
++	payload := []byte("fallback-payload-bytes")
++	finalizeRaw := makeTestFinalizeToken([]byte("fallback-ok"))
++	var probeSeen, legacySeen atomic.Bool
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		if r.Method == http.MethodPut {
++			cr := r.Header.Get("Content-Range")
++			if strings.HasPrefix(cr, "bytes */") {
++				probeSeen.Store(true)
++				w.WriteHeader(http.StatusBadRequest) // probe not supported
++				return
++			}
++			if cr == "" {
++				legacySeen.Store(true)
++				body, _ := io.ReadAll(r.Body)
++				if !bytes.Equal(body, payload) {
++					t.Errorf("legacy fallback sent %q, want %q", body, payload)
++				}
++				_, _ = w.Write(finalizeRaw)
++				return
++			}
++		}
++		w.WriteHeader(http.StatusMethodNotAllowed)
++	}))
++	defer srv.Close()
++
++	dir := t.TempDir()
++	filePath := filepath.Join(dir, "fallback.jpg")
++	if err := os.WriteFile(filePath, payload, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	api := newResumeTestApi(srv.URL, filepath.Join(dir, "sessions"))
++	api.saveUploadSession(&uploadSession{
++		SHA1B64: "sha-fb", Size: int64(len(payload)), UploadID: "upload-fb", Offset: 5, Attempted: true,
++	})
++	tok, err := api.UploadFileWithProgress(context.Background(), filePath, "upload-fb", nil)
++	if err != nil {
++		t.Fatalf("UploadFileWithProgress fallback: %v", err)
++	}
++	if !bytes.Equal(tok.Raw, finalizeRaw) {
++		t.Fatal("finalize token mismatch")
++	}
++	if !probeSeen.Load() || !legacySeen.Load() {
++		t.Fatalf("expected probe then legacy fallback: probe=%v legacy=%v", probeSeen.Load(), legacySeen.Load())
++	}
++}
++
++func TestResumableUploadDoesNotFallbackOnNon400Containing400(t *testing.T) {
++	payload := []byte("non-400-body-contains-400")
++	finalizeRaw := makeTestFinalizeToken([]byte("ok-after-500"))
++	var putCount atomic.Int32
++	var sawLegacy atomic.Bool
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		if r.Method != http.MethodPut {
++			w.WriteHeader(http.StatusMethodNotAllowed)
++			return
++		}
++		cr := r.Header.Get("Content-Range")
++		if strings.HasPrefix(cr, "bytes */") {
++			w.WriteHeader(http.StatusPermanentRedirect)
++			return
++		}
++		if cr == "" {
++			sawLegacy.Store(true)
++			w.WriteHeader(http.StatusBadRequest)
++			return
++		}
++		if putCount.Add(1) == 1 {
++			w.WriteHeader(http.StatusInternalServerError)
++			_, _ = w.Write([]byte("transient failure near offset 400"))
++			return
++		}
++		_, _ = io.ReadAll(r.Body)
++		_, _ = w.Write(finalizeRaw)
++	}))
++	defer srv.Close()
++
++	dir := t.TempDir()
++	filePath := filepath.Join(dir, "keep-ranged.mp4")
++	if err := os.WriteFile(filePath, payload, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	api := newResumeTestApi(srv.URL, filepath.Join(dir, "sessions"))
++	tok, err := api.UploadFileWithProgress(context.Background(), filePath, "upload-500", nil)
++	if err != nil {
++		t.Fatalf("UploadFileWithProgress: %v", err)
++	}
++	if !bytes.Equal(tok.Raw, finalizeRaw) {
++		t.Fatal("finalize token mismatch")
++	}
++	if sawLegacy.Load() {
++		t.Fatal("HTTP 500 containing '400' in body must not trigger legacy non-ranged fallback")
++	}
++}
++
++func TestResumableUploadResetsNoProgress308OnChunkProgress(t *testing.T) {
++	payload := bytes.Repeat([]byte("a"), 4*256*1024) // 1 MiB = 4 chunks of 256 KiB
++	finalizeRaw := makeTestFinalizeToken([]byte("ok-progress-reset"))
++	var mu sync.Mutex
++	var offset int64
++	var noRangeSent int
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		if r.Method != http.MethodPut {
++			w.WriteHeader(http.StatusMethodNotAllowed)
++			return
++		}
++		cr := r.Header.Get("Content-Range")
++		if strings.HasPrefix(cr, "bytes */") {
++			mu.Lock()
++			cur := offset
++			mu.Unlock()
++			if cur > 0 {
++				w.Header().Set("Range", fmt.Sprintf("bytes=0-%d", cur-1))
++			}
++			w.WriteHeader(http.StatusPermanentRedirect)
++			return
++		}
++		var start, end, total int64
++		if _, err := fmt.Sscanf(cr, "bytes %d-%d/%d", &start, &end, &total); err != nil {
++			w.WriteHeader(http.StatusBadRequest)
++			return
++		}
++		body, _ := io.ReadAll(r.Body)
++		mu.Lock()
++		// Emit a 308 without Range once per chunk for 3 different chunks (3 total > threshold 3 if never reset).
++		if start == offset && (offset == 0 || offset == 256*1024 || offset == 512*1024) && noRangeSent < 3 && (int(offset/(256*1024)) == noRangeSent) {
++			noRangeSent++
++			mu.Unlock()
++			w.WriteHeader(http.StatusPermanentRedirect)
++			return
++		}
++		offset += int64(len(body))
++		cur := offset
++		mu.Unlock()
++		if cur == int64(len(payload)) {
++			_, _ = w.Write(finalizeRaw)
++			return
++		}
++		w.Header().Set("Range", fmt.Sprintf("bytes=0-%d", cur-1))
++		w.WriteHeader(http.StatusPermanentRedirect)
++	}))
++	defer srv.Close()
++
++	dir := t.TempDir()
++	filePath := filepath.Join(dir, "reset308.mp4")
++	if err := os.WriteFile(filePath, payload, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	api := newResumeTestApi(srv.URL, filepath.Join(dir, "sessions"))
++	api.uploadChunkSize = 256 * 1024
++	tok, err := api.UploadFileWithProgress(context.Background(), filePath, "upload-reset308", nil)
++	if err != nil {
++		t.Fatalf("UploadFileWithProgress should reset noProgress308 on progress, got err: %v", err)
++	}
++	if !bytes.Equal(tok.Raw, finalizeRaw) {
++		t.Fatal("finalize token mismatch")
++	}
++	mu.Lock()
++	gotSent := noRangeSent
++	mu.Unlock()
++	if gotSent != 3 {
++		t.Fatalf("expected 3 isolated 308-without-offset events, got %d", gotSent)
++	}
++}
+diff --git a/core/upload_session.go b/core/upload_session.go
+new file mode 100644
+index 0000000..2c0f339
+--- /dev/null
++++ b/core/upload_session.go
+@@ -0,0 +1,316 @@
++package core
++
++import (
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"io"
++	"os"
++	"path/filepath"
++	"strconv"
++	"strings"
++	"sync"
++	"syscall"
++	"time"
++)
++
++const (
++	uploadSessionTTL     = 7 * 24 * time.Hour
++	uploadSessionVersion = 1
++)
++
++// uploadSession persists one in-flight Google Photos upload session so a large
++// file can resume from the last server-confirmed byte across retries or process
++// restarts, and a finalized token can be re-used when only the commit step failed.
++type uploadSession struct {
++	Version       int       `json:"version"`
++	SHA1B64       string    `json:"sha1_b64"`
++	Size          int64     `json:"size"`
++	UploadID      string    `json:"upload_id"`
++	Offset        int64     `json:"offset"`
++	Attempted     bool      `json:"attempted,omitempty"`
++	FinalizeToken []byte    `json:"finalize_token,omitempty"`
++	UpdatedAt     time.Time `json:"updated_at"`
++}
++
++var (
++	uploadSessionMu    sync.Mutex
++	uploadSessionIndex = map[string]string{} // upload_id -> session file path
++)
++
++func uploadSessionDir() string {
++	if dir := strings.TrimSpace(os.Getenv("GOTOHP_UPLOAD_SESSION_DIR")); dir != "" {
++		return dir
++	}
++	if cache, err := os.UserCacheDir(); err == nil && strings.TrimSpace(cache) != "" {
++		return filepath.Join(cache, "gotohp", "upload-sessions")
++	}
++	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
++		return filepath.Join(home, ".cache", "gotohp", "upload-sessions")
++	}
++	return filepath.Join(os.TempDir(), "gotohp-upload-sessions")
++}
++
++func uploadSessionKey(accountFingerprint, sha1B64 string, size int64) string {
++	sum := sha256.Sum256([]byte(accountFingerprint + "|" + strings.TrimSpace(sha1B64) + "|" + strconv.FormatInt(size, 10)))
++	return hex.EncodeToString(sum[:])
++}
++
++func (a *Api) sessionDir() string {
++	if a != nil && strings.TrimSpace(a.resumeDir) != "" {
++		return a.resumeDir
++	}
++	return uploadSessionDir()
++}
++
++func (a *Api) sessionPath(sha1B64 string, size int64) string {
++	fingerprint := ""
++	if a != nil {
++		fingerprint = a.accountFingerprint
++	}
++	return filepath.Join(a.sessionDir(), uploadSessionKey(fingerprint, sha1B64, size)+".json")
++}
++
++func (a *Api) loadUploadSessionByKey(sha1B64 string, size int64) *uploadSession {
++	if a == nil || a.disableResume || strings.TrimSpace(sha1B64) == "" || size <= 0 {
++		return nil
++	}
++	uploadSessionMu.Lock()
++	defer uploadSessionMu.Unlock()
++	if lock := a.lockSessionDir(syscall.LOCK_SH); lock != nil {
++		defer lock.Close()
++	}
++	path := a.sessionPath(sha1B64, size)
++	raw, err := os.ReadFile(path)
++	if err != nil {
++		return nil
++	}
++	var sess uploadSession
++	if err := json.Unmarshal(raw, &sess); err != nil {
++		_ = os.Remove(path)
++		return nil
++	}
++	if sess.SHA1B64 != sha1B64 || sess.Size != size || strings.TrimSpace(sess.UploadID) == "" {
++		_ = os.Remove(path)
++		return nil
++	}
++	if !sess.UpdatedAt.IsZero() && time.Since(sess.UpdatedAt) > uploadSessionTTL {
++		delete(uploadSessionIndex, sess.UploadID)
++		_ = os.Remove(path)
++		return nil
++	}
++	if sess.Offset < 0 || sess.Offset > size {
++		sess.Offset = 0
++	}
++	uploadSessionIndex[sess.UploadID] = path
++	return &sess
++}
++
++func (a *Api) saveUploadSession(sess *uploadSession) {
++	if a == nil || a.disableResume || sess == nil || strings.TrimSpace(sess.UploadID) == "" ||
++		sess.Size <= 0 || strings.TrimSpace(sess.SHA1B64) == "" {
++		return
++	}
++	if sess.Version == 0 {
++		sess.Version = uploadSessionVersion
++	}
++	uploadSessionMu.Lock()
++	defer uploadSessionMu.Unlock()
++	dir := a.sessionDir()
++	if err := os.MkdirAll(dir, 0o700); err != nil {
++		return
++	}
++	if lock := a.lockSessionDir(syscall.LOCK_EX); lock != nil {
++		defer lock.Close()
++	}
++	sess.UpdatedAt = time.Now().UTC()
++	raw, err := json.Marshal(sess)
++	if err != nil {
++		return
++	}
++	path := a.sessionPath(sess.SHA1B64, sess.Size)
++	tmp, err := os.CreateTemp(dir, ".gotohp-upload-session-*.tmp")
++	if err != nil {
++		return
++	}
++	tmpName := tmp.Name()
++	defer func() { _ = os.Remove(tmpName) }()
++	_ = tmp.Chmod(0o600)
++	if _, err := tmp.Write(raw); err != nil {
++		_ = tmp.Close()
++		return
++	}
++	if err := tmp.Close(); err != nil {
++		return
++	}
++	if err := os.Rename(tmpName, path); err == nil {
++		uploadSessionIndex[sess.UploadID] = path
++	}
++}
++
++func (a *Api) findUploadSessionByUploadID(uploadID string) *uploadSession {
++	uploadID = strings.TrimSpace(uploadID)
++	if a == nil || a.disableResume || uploadID == "" {
++		return nil
++	}
++	uploadSessionMu.Lock()
++	defer uploadSessionMu.Unlock()
++	if lock := a.lockSessionDir(syscall.LOCK_SH); lock != nil {
++		defer lock.Close()
++	}
++	path := uploadSessionIndex[uploadID]
++	if path != "" {
++		if sess := readUploadSessionFileLocked(path, uploadID); sess != nil {
++			return sess
++		}
++		delete(uploadSessionIndex, uploadID)
++	}
++	dir := a.sessionDir()
++	entries, err := os.ReadDir(dir)
++	if err != nil {
++		return nil
++	}
++	for _, entry := range entries {
++		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
++			continue
++		}
++		candidate := filepath.Join(dir, entry.Name())
++		if sess := readUploadSessionFileLocked(candidate, uploadID); sess != nil {
++			uploadSessionIndex[uploadID] = candidate
++			return sess
++		}
++	}
++	return nil
++}
++
++func readUploadSessionFileLocked(path, uploadID string) *uploadSession {
++	raw, err := os.ReadFile(path)
++	if err != nil {
++		return nil
++	}
++	var sess uploadSession
++	if err := json.Unmarshal(raw, &sess); err != nil {
++		_ = os.Remove(path)
++		return nil
++	}
++	if sess.UploadID != uploadID {
++		return nil
++	}
++	if !sess.UpdatedAt.IsZero() && time.Since(sess.UpdatedAt) > uploadSessionTTL {
++		delete(uploadSessionIndex, uploadID)
++		_ = os.Remove(path)
++		return nil
++	}
++	if sess.Offset < 0 || sess.Offset > sess.Size {
++		sess.Offset = 0
++	}
++	return &sess
++}
++
++func (a *Api) deleteUploadSessionByKey(sha1B64 string, size int64) {
++	if a == nil || strings.TrimSpace(sha1B64) == "" || size <= 0 {
++		return
++	}
++	uploadSessionMu.Lock()
++	defer uploadSessionMu.Unlock()
++	if lock := a.lockSessionDir(syscall.LOCK_EX); lock != nil {
++		defer lock.Close()
++	}
++	path := a.sessionPath(sha1B64, size)
++	_ = os.Remove(path)
++	for id, p := range uploadSessionIndex {
++		if p == path {
++			delete(uploadSessionIndex, id)
++		}
++	}
++}
++
++func (a *Api) deleteUploadSessionByUploadID(uploadID string) {
++	if a == nil || strings.TrimSpace(uploadID) == "" {
++		return
++	}
++	uploadSessionMu.Lock()
++	defer uploadSessionMu.Unlock()
++	if lock := a.lockSessionDir(syscall.LOCK_EX); lock != nil {
++		defer lock.Close()
++	}
++	if path, ok := uploadSessionIndex[uploadID]; ok {
++		_ = os.Remove(path)
++		delete(uploadSessionIndex, uploadID)
++		return
++	}
++	// Fallback scan for sessions created by another process.
++	dir := a.sessionDir()
++	entries, err := os.ReadDir(dir)
++	if err != nil {
++		return
++	}
++	for _, entry := range entries {
++		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
++			continue
++		}
++		path := filepath.Join(dir, entry.Name())
++		raw, rerr := os.ReadFile(path)
++		if rerr != nil {
++			continue
++		}
++		var sess uploadSession
++		if json.Unmarshal(raw, &sess) == nil && sess.UploadID == uploadID {
++			_ = os.Remove(path)
++			return
++		}
++	}
++}
++
++// CompleteUploadSessionByKey removes persisted progress once a file has been committed.
++func (a *Api) CompleteUploadSessionByKey(sha1B64 string, fileSize int64) {
++	a.deleteUploadSessionByKey(sha1B64, fileSize)
++}
++
++// CompleteUploadSession removes persisted progress by upload session ID.
++func (a *Api) CompleteUploadSession(uploadToken string) {
++	a.deleteUploadSessionByUploadID(uploadToken)
++}
++
++// lockSessionDir locks the upload-session directory with a shared or exclusive
++// flock. One directory lock is sufficient because every session key maps to a
++// unique file under that directory.
++func (a *Api) lockSessionDir(how int) io.Closer {
++	if a == nil {
++		return nil
++	}
++	dir := a.sessionDir()
++	if err := os.MkdirAll(dir, 0o700); err != nil {
++		return nil
++	}
++	lock, err := os.OpenFile(filepath.Join(dir, ".session-index.lock"), os.O_CREATE|os.O_RDWR, 0o600)
++	if err != nil {
++		return nil
++	}
++	if how == syscall.LOCK_EX {
++		// Retry briefly with LOCK_NB so transient cross-process contention
++		// serializes properly without hanging indefinitely on broken NFS mounts.
++		deadline := time.Now().Add(500 * time.Millisecond)
++		for {
++			if err := syscall.Flock(int(lock.Fd()), how|syscall.LOCK_NB); err == nil {
++				break
++			}
++			if !time.Now().Before(deadline) {
++				_ = lock.Close()
++				return nil
++			}
++			time.Sleep(5 * time.Millisecond)
++		}
++	} else if err := syscall.Flock(int(lock.Fd()), how); err != nil {
++		_ = lock.Close()
++		return nil
++	}
++	return &lockedFile{File: lock}
++}
++
++type lockedFile struct{ *os.File }
++
++func (l *lockedFile) Close() error {
++	_ = syscall.Flock(int(l.Fd()), syscall.LOCK_UN)
++	return l.File.Close()
++}
+diff --git a/internal/cli/events_reporter.go b/internal/cli/events_reporter.go
+new file mode 100644
+index 0000000..1c9d6ee
+--- /dev/null
++++ b/internal/cli/events_reporter.go
+@@ -0,0 +1,129 @@
++package cli
++
++import (
++	"encoding/json"
++	"fmt"
++	"io"
++	"os"
++	"sync"
++
++	"app/core"
++)
++
++// eventsReporter writes one JSON object per line for gotohp-monitor's uploader:
++//
++//	{"type":"progress","data":{...}}
++//	{"type":"result","data":{...}}
++//	{"type":"warning","data":{...}}
++type eventsReporter struct {
++	mu     sync.Mutex
++	out    io.Writer
++	done   chan struct{}
++	once   sync.Once
++	failed int
++}
++
++func newEventsReporter(out io.Writer) *eventsReporter {
++	if out == nil {
++		out = os.Stdout
++	}
++	return &eventsReporter{out: out, done: make(chan struct{})}
++}
++
++func (r *eventsReporter) emit(typ string, data any) {
++	r.mu.Lock()
++	defer r.mu.Unlock()
++	raw, err := json.Marshal(map[string]any{"type": typ, "data": data})
++	if err != nil {
++		return
++	}
++	_, _ = r.out.Write(append(raw, '\n'))
++}
++
++func (r *eventsReporter) UploadStart(start core.UploadBatchStart) {
++	r.emit("start", map[string]any{"Total": start.Total, "TotalBytes": start.TotalBytes})
++}
++
++func (r *eventsReporter) UploadStop() {
++	r.emit("done", map[string]any{})
++	r.once.Do(func() { close(r.done) })
++}
++
++func (r *eventsReporter) TotalBytes(int64)      {}
++func (r *eventsReporter) TotalBytesDelta(int64) {}
++
++func (r *eventsReporter) Warning(w core.PreflightWarning) {
++	r.emit("warning", map[string]any{"paths": w.Paths, "code": w.Code, "message": w.Message})
++}
++
++func (r *eventsReporter) ThreadStatus(st core.ThreadStatus) {
++	data := map[string]any{
++		"WorkerID":      st.WorkerID,
++		"Status":        st.Status,
++		"FilePath":      st.FilePath,
++		"FileName":      st.FileName,
++		"Message":       st.Message,
++		"BytesUploaded": st.BytesUploaded,
++		"BytesTotal":    st.BytesTotal,
++		"Attempt":       st.Attempt,
++	}
++	if st.FilePath != "" {
++		data["paths"] = []string{st.FilePath}
++	}
++	r.emit("progress", data)
++}
++
++func (r *eventsReporter) FileResult(res core.FileUploadResult) {
++	data := map[string]any{
++		"path":       res.Path,
++		"paths":      res.Paths,
++		"success":    !res.IsError && !res.Skipped,
++		"skipped":    res.Skipped,
++		"mediaKey":   res.MediaKey,
++		"skipCode":   res.SkipCode,
++		"skipReason": res.SkipReason,
++	}
++	if res.IsError {
++		msg := res.ErrorMessage
++		if msg == "" && res.Error != nil {
++			msg = res.Error.Error()
++		}
++		if msg == "" {
++			msg = "upload failed"
++		}
++		data["error"] = msg
++		r.mu.Lock()
++		r.failed++
++		r.mu.Unlock()
++	}
++	r.emit("result", data)
++}
++
++func (r *eventsReporter) AlbumProgress(st core.AlbumStatus) {
++	r.emit("album", map[string]any{"name": st.AlbumName, "itemsAdded": st.ItemsAdded, "totalItems": st.TotalItems})
++}
++
++func (r *eventsReporter) AlbumComplete(st core.AlbumStatus) {
++	r.emit("album", map[string]any{"name": st.AlbumName, "itemsAdded": st.ItemsAdded, "totalItems": st.TotalItems, "complete": true})
++}
++
++func (r *eventsReporter) AlbumError(err core.AlbumError) {
++	r.emit("warning", map[string]any{"code": "album-error", "message": fmt.Sprintf("album %s: %s", err.AlbumName, err.Error)})
++}
++
++func (r *eventsReporter) failure() int {
++	r.mu.Lock()
++	defer r.mu.Unlock()
++	return r.failed
++}
++
++func runUploadJSON(paths []string, opts core.UploadOptions, settings uploadRunSettings) error {
++	reporter := newEventsReporter(os.Stdout)
++	uploadManager := core.NewUploadManager(reporter, newLogger(parseLogLevel(settings.logLevel)))
++	go uploadManager.Upload(paths, opts)
++	<-reporter.done
++	if reporter.failure() > 0 {
++		return exitError{code: 1}
++	}
++	return nil
++}
+diff --git a/internal/cli/events_reporter_test.go b/internal/cli/events_reporter_test.go
+new file mode 100644
+index 0000000..a6ba29b
+--- /dev/null
++++ b/internal/cli/events_reporter_test.go
+@@ -0,0 +1,152 @@
++package cli
++
++import (
++	"bytes"
++	"encoding/json"
++	"errors"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++	"time"
++
++	"app/core"
++)
++
++func TestEventsReporterEmitsBackendCompatibleJSONL(t *testing.T) {
++	var buf bytes.Buffer
++	r := newEventsReporter(&buf)
++	r.UploadStart(core.UploadBatchStart{Total: 2, TotalBytes: 4096})
++	r.Warning(core.PreflightWarning{Paths: []string{"/lib/a.mov"}, Code: "missing-still-image-time", Message: "warn"})
++	r.ThreadStatus(core.ThreadStatus{
++		WorkerID: 3, Status: "uploading", FilePath: "/lib/a.jpg", FileName: "a.jpg",
++		Message: "Uploading...", BytesUploaded: 512, BytesTotal: 2048, Attempt: 2,
++	})
++	r.FileResult(core.FileUploadResult{Path: "/lib/a.jpg", Paths: []string{"/lib/a.jpg"}, MediaKey: "mk-ok"})
++	r.FileResult(core.FileUploadResult{Path: "/lib/b.jpg", Paths: []string{"/lib/b.jpg"}, IsError: true, Error: errors.New("boom"), ErrorMessage: "boom"})
++	r.FileResult(core.FileUploadResult{Path: "/lib/c.jpg", Paths: []string{"/lib/c.jpg"}, Skipped: true, SkipCode: "remote-duplicate", SkipReason: "already exists"})
++	r.AlbumComplete(core.AlbumStatus{AlbumName: "Trip", ItemsAdded: 1, TotalItems: 1})
++	r.UploadStop()
++
++	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
++	if len(lines) != 8 {
++		t.Fatalf("got %d lines, want 8:\n%s", len(lines), buf.String())
++	}
++	var parsed []map[string]any
++	for _, line := range lines {
++		var obj map[string]any
++		if err := json.Unmarshal([]byte(line), &obj); err != nil {
++			t.Fatalf("line is not valid JSON: %q: %v", line, err)
++		}
++		parsed = append(parsed, obj)
++	}
++	if parsed[0]["type"] != "start" {
++		t.Fatalf("first event = %v", parsed[0])
++	}
++	if parsed[1]["type"] != "warning" {
++		t.Fatalf("warning event = %v", parsed[1])
++	}
++	progress := parsed[2]
++	if progress["type"] != "progress" {
++		t.Fatalf("progress type = %v", progress["type"])
++	}
++	pdata := progress["data"].(map[string]any)
++	if pdata["WorkerID"] != float64(3) || pdata["Status"] != "uploading" || pdata["BytesUploaded"] != float64(512) {
++		t.Fatalf("progress data = %v", pdata)
++	}
++	paths, _ := pdata["paths"].([]any)
++	if len(paths) != 1 || paths[0] != "/lib/a.jpg" {
++		t.Fatalf("progress paths = %v", pdata["paths"])
++	}
++
++	okResult := parsed[3]["data"].(map[string]any)
++	if okResult["success"] != true {
++		t.Fatalf("success result = %v", okResult)
++	}
++	if _, hasErr := okResult["error"]; hasErr {
++		t.Fatalf("successful result must omit error key, got %v", okResult)
++	}
++	failResult := parsed[4]["data"].(map[string]any)
++	if failResult["success"] != false || failResult["error"] != "boom" {
++		t.Fatalf("failed result = %v", failResult)
++	}
++	skipResult := parsed[5]["data"].(map[string]any)
++	if skipResult["skipped"] != true || skipResult["skipCode"] != "remote-duplicate" {
++		t.Fatalf("skipped result = %v", skipResult)
++	}
++	if parsed[7]["type"] != "done" {
++		t.Fatalf("last event = %v", parsed[7])
++	}
++	select {
++	case <-r.done:
++	case <-time.After(time.Second):
++		t.Fatal("reporter done channel not closed on UploadStop")
++	}
++	if got := r.failure(); got != 1 {
++		t.Fatalf("failure() = %d, want 1", got)
++	}
++}
++
++func TestUploadArgsParseResumeFlags(t *testing.T) {
++	opts, _ := parsedUploadOptions(t, "photo.jpg", "--no-resume", "--resume-dir", "/tmp/gotohp-sessions")
++	if !opts.Api.DisableResume {
++		t.Fatal("--no-resume did not set DisableResume")
++	}
++	if opts.Api.ResumeDir != "/tmp/gotohp-sessions" {
++		t.Fatalf("--resume-dir = %q, want /tmp/gotohp-sessions", opts.Api.ResumeDir)
++	}
++}
++
++func TestRunUploadEventsJSONLEmitsNDJSON(t *testing.T) {
++	previousConfig, previousPath := core.AppConfig, core.ConfigPath
++	previousStdout := os.Stdout
++	t.Cleanup(func() {
++		core.AppConfig, core.ConfigPath = previousConfig, previousPath
++		os.Stdout = previousStdout
++	})
++	dir := t.TempDir()
++	configPath := filepath.Join(dir, "config.yaml")
++	if err := os.WriteFile(configPath, []byte("account: {}\npreferences: {}\n"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	mediaDir := filepath.Join(dir, "media")
++	if err := os.MkdirAll(mediaDir, 0o700); err != nil {
++		t.Fatal(err)
++	}
++	output, err := os.CreateTemp(dir, "stdout-*.jsonl")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer func() { _ = output.Close() }()
++	os.Stdout = output
++
++	code := Run([]string{"upload", mediaDir, "--config", configPath, "--events-jsonl", "--no-tui"}, Info{ExecutableName: "gotohp-cli"})
++	os.Stdout = previousStdout
++	if code != 0 {
++		t.Fatalf("events-jsonl exit code = %d, want 0", code)
++	}
++	raw, err := os.ReadFile(output.Name())
++	if err != nil {
++		t.Fatal(err)
++	}
++	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
++	if len(lines) < 2 {
++		t.Fatalf("expected start/done NDJSON events, got %q", string(raw))
++	}
++	sawStart, sawDone := false, false
++	for _, line := range lines {
++		var obj map[string]any
++		if err := json.Unmarshal([]byte(line), &obj); err != nil {
++			t.Fatalf("events-jsonl emitted non-JSON line %q: %v", line, err)
++		}
++		switch obj["type"] {
++		case "start":
++			sawStart = true
++		case "done":
++			sawDone = true
++		}
++	}
++	if !sawStart || !sawDone {
++		t.Fatalf("missing start/done events: %s", string(raw))
++	}
++}
+diff --git a/internal/cli/upload.go b/internal/cli/upload.go
+index ecfbf77..40ee021 100644
+--- a/internal/cli/upload.go
++++ b/internal/cli/upload.go
+@@ -388,6 +388,9 @@ func newLogger(level slog.Level) *slog.Logger {
+ // runUpload runs the upload with already-resolved options and prints a JSON
+ // summary when it completes.
+ func runUpload(paths []string, opts core.UploadOptions, settings uploadRunSettings) error {
++	if settings.eventsJSONL {
++		return runUploadJSON(paths, opts, settings)
++	}
+ 	model := initialModel()
+ 	programOptions := []tea.ProgramOption{}
+ 	if !shouldUseTUI(settings) {
+diff --git a/internal/cli/upload_args.go b/internal/cli/upload_args.go
+index aba1ebd..b34732e 100644
+--- a/internal/cli/upload_args.go
++++ b/internal/cli/upload_args.go
+@@ -44,6 +44,9 @@ func newUploadCommand() *cobra.Command {
+ 	f.Bool("ignore-apple-metadata", false, "match Live Photo pairs by filename stem instead of Apple metadata")
+ 	f.StringP("log-level", "l", "info", "log level: debug, info, warn, error")
+ 	f.Bool("no-tui", false, "disable the interactive progress UI")
++	f.Bool("events-jsonl", false, "stream progress, results and warnings as JSON lines")
++	f.Bool("no-resume", false, "disable resumable upload sessions for large files")
++	f.String("resume-dir", "", "directory for persisted resumable upload sessions")
+ 
+ 	// Accepted for compatibility; skipping incomplete pairs is already the default.
+ 	f.Bool("skip-incomplete-live-photos", false, "")
+@@ -54,8 +57,9 @@ func newUploadCommand() *cobra.Command {
+ 
+ // uploadRunSettings holds CLI-only settings that are not part of UploadOptions.
+ type uploadRunSettings struct {
+-	logLevel string
+-	noTUI    bool
++	logLevel    string
++	noTUI       bool
++	eventsJSONL bool
+ }
+ 
+ func runUploadCommand(cmd *cobra.Command, paths []string) error {
+@@ -82,7 +86,8 @@ func runUploadCommand(cmd *cobra.Command, paths []string) error {
+ 
+ 	logLevel, _ := f.GetString("log-level")
+ 	noTUI, _ := f.GetBool("no-tui")
+-	return runUpload(paths, opts, uploadRunSettings{logLevel: logLevel, noTUI: noTUI})
++	eventsJSONL, _ := f.GetBool("events-jsonl")
++	return runUpload(paths, opts, uploadRunSettings{logLevel: logLevel, noTUI: noTUI, eventsJSONL: eventsJSONL})
+ }
+ 
+ // uploadOptionsFromFlags builds run options from defaults plus the parsed flags.
+@@ -94,6 +99,8 @@ func uploadOptionsFromFlags(f *pflag.FlagSet) core.UploadOptions {
+ 	opts.Api.Proxy, _ = f.GetString("proxy")
+ 	opts.Api.UseQuota = getBool("use-quota")
+ 	opts.Api.Saver = getBool("saver")
++	opts.Api.ResumeDir, _ = f.GetString("resume-dir")
++	opts.Api.DisableResume = getBool("no-resume")
+ 
+ 	opts.Recursive = getBool("recursive")
+ 	opts.ForceUpload = getBool("force")

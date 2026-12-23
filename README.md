@@ -33,7 +33,7 @@ Go 单二进制 · SQLite (WAL) · 内嵌 Web UI · 常驻内存约 **48 MB**
 
 ## 核心特性
 
-- **原图上传 & Live Photo 配对**：调用 `gotohp` 按原始画质上传，自动配对同目录同名 `HEIC/JPG + MOV/MP4` 实况照片，支持根目录 / 单相册 / 按 NAS 相册分组。
+- **原图上传 & Live Photo 配对**：调用 `gotohp` 按原始画质上传，自动配对同目录同名 `HEIC/JPG + MOV/MP4` 实况照片，无法配对的成员也会作为单文件上传避免被跳过，支持根目录 / 单相册 / 按 NAS 相册分组。
 - **动态上传队列**：无论是否开启自动上传，只要任务处于**上传中或暂停中**，后台检测到新增群晖照片并完成增量索引后，自动按 `asset_id` 去重无缝追加到当前任务队尾，进度条与总字节数实时递增。
 - **默认 16 线程高速并发 & 互斥保护**：上传与下载均默认 **16 线程**（支持页面 1–16 调节），内置并发 `gpmc` 原图直链预取与本地限速代理；上传和下载严格互斥，支持按小时错峰时段（跨午夜）与实时热调限速（`MB/s`）。
 - **SHA1 + 文件名/大小双向兜底对账 & `FromGoogle` 识别**：先按 SHA1 与 `media_key` 精确去重，再对因 Google 重写 EXIF 或重编码导致 SHA1 变化的同文件名、同字节大小照片自动双向标为重复；针对 `FromGoogle` 下载目录额外支持 `_gp_<sha1 或 mediaKey 摘要前 6 位>` 后缀与 `YYYY/MM` 同名匹配、双 SHA1 `download_ledger` 回填及下载目录兜底，即使重装清空数据库，已从 Google 下载的文件仍准确显示 100%「已在 Google」，防止回环重传或重复下载。
@@ -44,7 +44,7 @@ Go 单二进制 · SQLite (WAL) · 内嵌 Web UI · 常驻内存约 **48 MB**
   - 源相册目录一律 `:ro` 只读挂载，代码中严格禁止一切云端/本地删除参数；
   - 下载仅写入专用目录，先下入隐藏临时文件、校验完原子硬链接落盘，同名自动加 `_gp_<sha1 或 mediaKey 摘要前 6 位>` 后缀绝不覆盖；
   - 写入前实时探测磁盘剩余空间（默认 **20 GB** 阈值）低余量即自动熔断暂停，并配合 Linux `POSIX_FADV_DONTNEED` 释放页缓存防止内存膨胀；
-  - SQLite WAL 采用 `synchronous=FULL` 落盘，停止容器时优雅收敛传输任务并执行 `wal_checkpoint(TRUNCATE)`；即使遭遇宿主机断电或强制 `SIGKILL`，重启时会自动把未完成任务标为 `已中断`、复位 `downloading`/`uploading` 状态并清扫残留 `.gotohp-tmp-*` 临时文件与解密凭据，下次继续零损坏续传；
+  - SQLite WAL 采用 `synchronous=FULL` 落盘，停止容器时优雅收敛传输任务并执行 `wal_checkpoint(TRUNCATE)`；即使遭遇宿主机断电或强制 `SIGKILL`，重启时会自动把未完成任务标为 `已中断`、复位 `downloading`/`uploading` 状态；**下载支持 HTTP Range 字节级断点续传**（保留已验证的 `.gotohp-tmp-*` 分片与 `download_partials` 进度，断线/重启/下载链接过期后从已下载字节继续，完成后校验传输完整性并记录 SHA1）；**上传支持分块字节级断点续传**（内置改造版 `gotohp-cli` 以 8 MiB `Content-Range` 分块上传，每块确认后将偏移量与 finalize token 持久化到 `work/gotohp-home/.cache/gotohp/upload-sessions`；断线、暂停或容器重启后先向 Google 查询已确认字节再从断点续传，仅提交失败或遇 409 冲突时直接复用 finalize token 无需重传大文件；已成功文件不重传，未完成/失败项自动重试，遇 Google 409 提交冲突自动降并发、抖动退避并在重试前核对云端避免重复提交）；启动时清理孤儿临时文件与解密凭据；
   - 支持控制台「初始化容器」，可自动中止并等待进行中的本地/云端索引扫描后安全清空索引、记录与凭据，绝不触碰 NAS 磁盘上的任何照片文件。
 - **Apple 风格响应式邮件通知**：覆盖通道测试、上传/下载完成、部分失败（附失败明细）、任务中止、Google 认证失效与磁盘保护共 9 种通知，自适应浅色/深色模式与手机 2×2 等高排版，支持免打扰时段与代理发信。
 
@@ -110,10 +110,13 @@ cd gotohp-monitor && docker compose up -d
 
 ### 方式三：源码构建 / 一键初始化脚本
 
-> 源码构建需准备兼容 `--events-jsonl` 输出的 `gotohp-cli` 二进制并放置于 `vendor/gotohp-cli`。可从发布资产下载并校验：
+> 源码构建需准备兼容 `--events-jsonl` 且带分块断点续传补丁的 `gotohp-cli` 二进制并放置于 `vendor/gotohp-cli`。补丁保存在 `vendor/gotohp-cli-v0.11.1-upload-resume.patch`，可对上游 `xob0t/gotohp` `v0.11.1` 应用后构建并校验（上游 `go.mod` 要求 Go `1.27.4` 或开启 `GOTOOLCHAIN=auto`）：
 
 ```bash
-curl -fsSL https://github.com/soravela/gotohp-monitor/releases/download/v0.9.0/gotohp-cli -o vendor/gotohp-cli
+git clone --branch v0.11.1 https://github.com/xob0t/gotohp.git /tmp/gotohp-src
+cd /tmp/gotohp-src && git apply /path/to/gotohp-monitor/vendor/gotohp-cli-v0.11.1-upload-resume.patch
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 go build -tags cli -trimpath -buildvcs=false -ldflags="-s -w" -o /path/to/gotohp-monitor/vendor/gotohp-cli .
+cd /path/to/gotohp-monitor
 chmod +x vendor/gotohp-cli
 sha256sum -c vendor/gotohp-cli.sha256   # macOS 可用: shasum -a 256 -c vendor/gotohp-cli.sha256
 

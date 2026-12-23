@@ -35,7 +35,7 @@ func TestUploadCommandMatchesPython(t *testing.T) {
 	for _, want := range []string{
 		"gotohp-cli upload /library/a.jpg",
 		"--events-jsonl", "--no-tui", "--threads 4", "--config /tmp/cfg",
-		"--pair-live-photos", "--ignore-apple-metadata", "--update-existing-photos-to-live",
+		"--pair-live-photos", "--ignore-apple-metadata", "--update-existing-photos-to-live", "--upload-incomplete-live-photos",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("command %q missing %q", joined, want)
@@ -136,5 +136,36 @@ func TestCryptoInteropWithGotohpConfig(t *testing.T) {
 	got, err := ReadConfig(env, key)
 	if err != nil || got != "Token=aas_et/x" {
 		t.Fatalf("got %q err=%v", got, err)
+	}
+}
+
+func TestErrorClassConflict409AndRetryable(t *testing.T) {
+	msg := "commit Live Photo: commit failed after 1 attempt(s): request failed with status 409: \x08\n\x12\x1aThe operation was aborted."
+	if got := ErrorClass(msg); got != "conflict" {
+		t.Fatalf("ErrorClass(409) = %q, want conflict", got)
+	}
+	if !IsRetryable("conflict") {
+		t.Fatal("conflict error class must be retryable")
+	}
+}
+
+func TestEventWorkerIDAndNormalizeProgressStatus(t *testing.T) {
+	if wid, ok := EventWorkerID(map[string]any{"WorkerID": float64(5)}); !ok || wid != 5 {
+		t.Fatalf("EventWorkerID = (%d, %v), want (5, true)", wid, ok)
+	}
+	if wid, ok := EventWorkerID(map[string]any{}); ok || wid != -1 {
+		t.Fatalf("missing EventWorkerID = (%d, %v), want (-1, false)", wid, ok)
+	}
+	if lbl, term := NormalizeProgressStatus("Checking if file exists in library..."); term || lbl != "查重中" {
+		t.Fatalf("NormalizeProgressStatus(checking) = (%q, %v)", lbl, term)
+	}
+	if lbl, term := NormalizeProgressStatus("Hashing..."); term || lbl != "计算哈希" {
+		t.Fatalf("NormalizeProgressStatus(hashing) = (%q, %v)", lbl, term)
+	}
+	if _, term := NormalizeProgressStatus("done"); !term {
+		t.Fatal("done status must be terminal")
+	}
+	if _, term := NormalizeProgressStatus("upload error: 409"); !term {
+		t.Fatal("upload error status must be terminal")
 	}
 }

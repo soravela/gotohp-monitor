@@ -179,6 +179,13 @@ func (c *Client) ProviderName() string {
 // Concurrent calls are serialised: the second caller blocks until the first
 // refresh finishes (a second Python gpmc process would race on the cache db).
 func (c *Client) Sync(ctx context.Context) (written int, err error) {
+	return c.SyncWithOptions(ctx, true)
+}
+
+// SyncWithOptions refreshes the remote index. strictReconcile=false skips the
+// loose filename+size reconciliation, used by 409 verification to avoid false
+// positives during upload.
+func (c *Client) SyncWithOptions(ctx context.Context, strictReconcile bool) (written int, err error) {
 	c.syncMu.Lock()
 	defer c.syncMu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -311,7 +318,11 @@ func (c *Client) Sync(ctx context.Context) (written int, err error) {
 	// Reconcile against the local library: without it every photo that is
 	// already on disk stays "pending" and gets downloaded again.
 	setProg(hub.Progress{Kind: "remote", Phase: "writing", Running: true, Done: total, Total: total, StartedAt: startedAt, Cancelable: true})
-	if _, err = c.Reconcile(ctx); err != nil {
+	if strictReconcile {
+		if _, err = c.Reconcile(ctx); err != nil {
+			return written, err
+		}
+	} else if _, err = c.ReconcileStrict(ctx); err != nil {
 		return written, err
 	}
 	if err = ctx.Err(); err != nil {

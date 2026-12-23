@@ -749,7 +749,7 @@ func (s *server) handleFactoryReset(w http.ResponseWriter, r *http.Request) {
 	tables := []string{
 		"syno_album_items", "syno_albums", "syno_folders",
 		"run_items", "runs",
-		"download_items", "download_runs", "download_ledger",
+		"download_items", "download_runs", "download_ledger", "download_partials",
 		"remote_assets", "remote_sync_state",
 		"assets", "logs", "settings", "secrets", "sessions",
 	}

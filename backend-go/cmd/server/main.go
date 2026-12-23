@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -152,6 +151,9 @@ func main() {
 	s.uploader.SetStore(s.services.store)
 	s.uploader.SetLogger(s.services.log)
 	s.uploader.SetAlerts(s.alerts)
+	s.uploader.SetCloudReconciler(func(ctx context.Context) error {
+		return s.conflictCloudVerify(ctx)
+	})
 	s.uploader.SetOnChange(func() {
 		s.services.Invalidate()
 		s.invalidateOverview()
@@ -210,7 +212,7 @@ func main() {
 	s.cancelPreSync("")
 	s.monitor.Cancel()
 	s.cancelRemoteSync()
-	const shutdownReason = "容器正在关闭"
+	const shutdownReason = "上次因容器重启中止"
 	_ = s.uploader.StopForShutdown(shutdownReason)
 	_ = s.downloader.StopForShutdown(shutdownReason)
 	// Stop accepting new requests first so no mutating handler starts while
@@ -259,29 +261,33 @@ func (s *server) recoverOnStartup(ctx context.Context) {
 		_ = tx.Commit()
 	}
 
-	var tmpRemoved int
-	if dir := strings.TrimSpace(s.env.DownloadDir); dir != "" {
-		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				return nil
-			}
-			if !d.IsDir() && strings.HasPrefix(d.Name(), ".gotohp-tmp-") {
-				if os.Remove(p) == nil {
-					tmpRemoved++
-				}
-			}
-			return nil
-		})
-	}
+	tmpKept, tmpRemoved := transfer.CleanupStalePartials(ctx, s.pool.Reader, s.pool.Writer, s.env.DownloadDir)
 	credsCleaned := gotohp.CleanOrphanTempCreds(s.env)
 
-	if upRuns+dlRuns+dlItems+upAssets > 0 || tmpRemoved > 0 || credsCleaned > 0 {
+	var lpReset int64
+	if tx, err := s.pool.Writer.BeginTx(ctx, nil); err == nil {
+		res, e := tx.ExecContext(ctx,
+			"INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('migration_retry_incomplete_live_photos', '1', ?)", nowStr)
+		if e == nil {
+			if n, _ := res.RowsAffected(); n > 0 {
+				if r2, e2 := tx.ExecContext(ctx,
+					"UPDATE assets SET status='pending', reason='retry', last_error=NULL, updated_at=? "+
+						"WHERE deleted_at IS NULL AND status='skipped' AND ("+
+						"last_error LIKE 'Skipped an incomplete Live Photo%' OR last_error LIKE '%Live Photo content identifier%')", nowStr); e2 == nil {
+					lpReset, _ = r2.RowsAffected()
+				}
+			}
+		}
+		_ = tx.Commit()
+	}
+
+	if upRuns+dlRuns+dlItems+upAssets > 0 || tmpRemoved > 0 || tmpKept > 0 || credsCleaned > 0 || lpReset > 0 {
 		s.services.Invalidate()
 		s.invalidateOverview()
 		if s.services != nil && s.services.log != nil {
 			s.services.log.Info(ctx, "system", fmt.Sprintf(
-				"启动恢复完成：中断上传任务 %d、中断下载任务 %d、重置状态 %d、清理临时文件 %d",
-				upRuns, dlRuns, dlItems+upAssets, tmpRemoved+credsCleaned))
+				"启动恢复完成：中断上传任务 %d、中断下载任务 %d、重置状态 %d、保留续传临时文件 %d、清理临时文件 %d、恢复不完整 Live Photo 待上传 %d",
+				upRuns, dlRuns, dlItems+upAssets, tmpKept, tmpRemoved+credsCleaned, lpReset))
 		}
 	}
 }

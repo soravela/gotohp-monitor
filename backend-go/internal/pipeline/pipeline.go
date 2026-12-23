@@ -60,6 +60,7 @@ type Stats struct {
 	QueuedSize int64 `json:"queued_size"`
 	Excluded   int64 `json:"excluded"`
 	Failed     int64 `json:"failed"`
+	FailedSize int64 `json:"failed_size"`
 	Duplicate  int64 `json:"duplicate"`
 	Skipped    int64 `json:"skipped"`
 	Ignored    int64 `json:"ignored"`
@@ -300,6 +301,7 @@ func add(agg *Stats, a Asset, state string) {
 		agg.Excluded++
 	case "failed":
 		agg.Failed++
+		agg.FailedSize += a.Size
 	case "duplicate":
 		agg.Duplicate++
 	case "skipped":

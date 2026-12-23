@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"gotohp-monitor/internal/alerts"
@@ -32,12 +34,13 @@ import (
 var forbiddenArgs = regexp.MustCompile(`(^|\s)(-d|--delete)(\s|$)`)
 
 const (
-	uploadBatchMinUnits = 50
-	uploadBatchMaxUnits = 500
+	uploadBatchMinUnits  = 50
+	uploadBatchMaxUnits  = 150
+	defaultUploadThreads = 16
 )
 
 func uploadBatchSize(threads int) int {
-	n := threads * 32
+	n := threads * 16
 	if n < uploadBatchMinUnits {
 		return uploadBatchMinUnits
 	}
@@ -45,6 +48,181 @@ func uploadBatchSize(threads int) int {
 		return uploadBatchMaxUnits
 	}
 	return n
+}
+
+type uploadBatch struct {
+	album string
+	live  bool
+	units []pipeline.Unit
+}
+
+// buildUploadBatches groups units by album and isolates Live Photo units into
+// small low-concurrency batches so their Commits do not contend with normal photos.
+func buildUploadBatches(chunk []pipeline.Unit, albumMode, album string) []uploadBatch {
+	const liveBatchCap = 16
+	groupMap := map[string][]pipeline.Unit{}
+	groupOrder := []string{}
+	const liveGroupSuffix = "\x00live"
+	for _, unit := range chunk {
+		key := album
+		switch albumMode {
+		case "all":
+			key = album
+		case "albums":
+			if unit.Album != "" {
+				key = unit.Album
+			} else {
+				key = album
+			}
+		}
+		if unit.Kind == "live" {
+			key += liveGroupSuffix
+		}
+		if _, ok := groupMap[key]; !ok {
+			groupOrder = append(groupOrder, key)
+		}
+		groupMap[key] = append(groupMap[key], unit)
+	}
+	var batchQueue []uploadBatch
+	for _, key := range groupOrder {
+		name := key
+		isLive := false
+		if strings.HasSuffix(key, liveGroupSuffix) {
+			name = strings.TrimSuffix(key, liveGroupSuffix)
+			isLive = true
+		}
+		units := groupMap[key]
+		if !isLive {
+			batchQueue = append(batchQueue, uploadBatch{album: name, units: units})
+			continue
+		}
+		for i := 0; i < len(units); i += liveBatchCap {
+			end := i + liveBatchCap
+			if end > len(units) {
+				end = len(units)
+			}
+			batchQueue = append(batchQueue, uploadBatch{album: name, live: true, units: units[i:end]})
+		}
+	}
+	return batchQueue
+}
+
+// retryUploadThreads steps down concurrency on retry attempts to avoid Google Photos
+// HTTP 409 CommitUpload contention storms, ending at single-threaded fallback.
+func retryUploadThreads(baseThreads, attempt int, hadConflict bool) int {
+	if baseThreads < 1 {
+		baseThreads = 1
+	}
+	if attempt <= 0 {
+		return baseThreads
+	}
+	capThreads := baseThreads
+	switch {
+	case attempt == 1:
+		if hadConflict {
+			capThreads = 3
+		} else {
+			half := baseThreads / 2
+			if half < 4 {
+				half = 4
+			}
+			capThreads = half
+		}
+	case attempt == 2:
+		capThreads = 2
+	default:
+		capThreads = 1
+	}
+	if capThreads > baseThreads {
+		capThreads = baseThreads
+	}
+	if capThreads < 1 {
+		return 1
+	}
+	return capThreads
+}
+
+func retryUploadBackoff(attempt int, hadConflict bool) time.Duration {
+	if attempt <= 0 {
+		return 0
+	}
+	if hadConflict {
+		switch attempt {
+		case 1:
+			return 3 * time.Second
+		case 2:
+			return 6 * time.Second
+		default:
+			return 10 * time.Second
+		}
+	}
+	backoff := time.Duration(1<<uint(attempt-1)) * time.Second
+	if backoff > 8*time.Second {
+		backoff = 8 * time.Second
+	}
+	return backoff
+}
+
+// retryUploadWait applies exponential backoff with ±20% jitter so multiple
+// workers retrying after a 409 conflict do not synchronize and collide again.
+func retryUploadWait(attempt int, hadConflict bool) time.Duration {
+	base := retryUploadBackoff(attempt, hadConflict)
+	if base <= 0 {
+		return 0
+	}
+	factor := 0.8 + rand.Float64()*0.4
+	return time.Duration(float64(base) * factor)
+}
+
+// adaptiveUploadThreads implements AIMD-style in-run concurrency: halve on
+// conflict/rate-limit and recover +1 per clean batch back toward the configured cap.
+func adaptiveUploadThreads(current, configured int, hadConflict bool) int {
+	if configured < 1 {
+		configured = 1
+	}
+	if current <= 0 || current > configured {
+		current = configured
+	}
+	if hadConflict {
+		current /= 2
+		if current < 1 {
+			return 1
+		}
+		return current
+	}
+	if current < configured {
+		current++
+	}
+	return current
+}
+
+// batchUploadThreads chooses concurrency for one batch attempt. Live Photo units
+// are isolated to at most 2 threads and drop to 1 on conflict retry so Google's
+// per-account CommitUpload lock is never contended across many workers.
+func batchUploadThreads(configured, adaptive, attempt int, hadConflict, isLive bool) int {
+	if configured < 1 {
+		configured = 1
+	}
+	if adaptive <= 0 || adaptive > configured {
+		adaptive = configured
+	}
+	if attempt <= 0 {
+		if isLive && adaptive > 2 {
+			return 2
+		}
+		return adaptive
+	}
+	if isLive && hadConflict {
+		return 1
+	}
+	t := retryUploadThreads(adaptive, attempt, hadConflict)
+	if isLive && t > 2 {
+		t = 2
+	}
+	if t < 1 {
+		return 1
+	}
+	return t
 }
 
 type State string
@@ -58,16 +236,18 @@ const (
 
 // Uploader schedules gotohp-cli in batches. Album settings are snapshotted at start (R4).
 type Uploader struct {
-	env      config.Env
-	writer   *sql.DB
-	reader   *sql.DB
-	hub      *hub.Hub
-	key      []byte
-	store    *store.Store
-	log      *logs.Logger
-	alerts   *alerts.Alerts
-	onChange func()
-	limiter  *RateLimiter
+	env              config.Env
+	writer           *sql.DB
+	reader           *sql.DB
+	hub              *hub.Hub
+	key              []byte
+	store            *store.Store
+	log              *logs.Logger
+	alerts           *alerts.Alerts
+	onChange         func()
+	reconcileCloudMu sync.Mutex
+	reconcileCloud   func(ctx context.Context) error
+	limiter          *RateLimiter
 
 	mu             sync.Mutex
 	state          State
@@ -83,6 +263,10 @@ type Uploader struct {
 	pausedByWindow bool
 	stopReason     string
 	startedAt      time.Time
+	pausedAt       time.Time
+	pausedTotal    time.Duration
+	windowPausedAt time.Time
+	speedWin       *speedMeter
 	bytesTotal     int64
 	bytesDone      int64
 	processed      int64
@@ -98,12 +282,14 @@ type Uploader struct {
 }
 
 type inflightSlot struct {
-	path      string
-	name      string
-	status    string
-	progress  float64
-	bytesDone int64
-	active    bool
+	path        string
+	name        string
+	status      string
+	progress    float64
+	hasProgress bool
+	bytesDone   int64
+	updatedAt   time.Time
+	active      bool
 }
 
 func serializeSlots(slots []inflightSlot, keepEmpty bool) []map[string]any {
@@ -125,12 +311,15 @@ func serializeSlots(slots []inflightSlot, keepEmpty bool) []map[string]any {
 	out := make([]map[string]any, len(slots))
 	for i, sl := range slots {
 		if sl.active {
-			out[i] = map[string]any{
-				"slot":     i,
-				"name":     sl.name,
-				"status":   sl.status,
-				"progress": sl.progress,
+			item := map[string]any{
+				"slot":   i,
+				"name":   sl.name,
+				"status": sl.status,
 			}
+			if sl.hasProgress {
+				item["progress"] = sl.progress
+			}
+			out[i] = item
 		} else {
 			out[i] = map[string]any{
 				"slot":  i,
@@ -145,7 +334,7 @@ func NewUploader(env config.Env, writer, reader *sql.DB, h *hub.Hub, key []byte)
 	return &Uploader{
 		env: env, writer: writer, reader: reader, hub: h, key: key,
 		limiter: NewRateLimiter(0),
-		state:   Idle, threads: 16, live: true, pathSlot: map[string]int{},
+		state:   Idle, threads: defaultUploadThreads, live: true, pathSlot: map[string]int{},
 	}
 }
 
@@ -153,8 +342,13 @@ func (u *Uploader) SetStore(s *store.Store)    { u.store = s }
 func (u *Uploader) SetLogger(l *logs.Logger)   { u.log = l }
 func (u *Uploader) SetAlerts(a *alerts.Alerts) { u.alerts = a }
 func (u *Uploader) SetOnChange(fn func())      { u.onChange = fn }
-func (u *Uploader) SetSpeedLimitMB(mb int)     { u.limiter.SetRateMB(mb) }
-func (u *Uploader) SpeedLimitMB() int          { return int(u.limiter.RateBytesPerSec() >> 20) }
+func (u *Uploader) SetCloudReconciler(fn func(ctx context.Context) error) {
+	u.reconcileCloudMu.Lock()
+	u.reconcileCloud = fn
+	u.reconcileCloudMu.Unlock()
+}
+func (u *Uploader) SetSpeedLimitMB(mb int) { u.limiter.SetRateMB(mb) }
+func (u *Uploader) SpeedLimitMB() int      { return int(u.limiter.RateBytesPerSec() >> 20) }
 
 func (u *Uploader) notifyChange() {
 	if u.onChange != nil {
@@ -225,7 +419,7 @@ func (u *Uploader) Start(ctx context.Context, opts StartOptions) error {
 	}
 	threads := opts.Threads
 	if threads <= 0 {
-		threads = 16
+		threads = defaultUploadThreads
 	}
 	runID := u.createRunRecord(opts, units, bytesTotal, threads)
 	runCtx, cancel := context.WithCancel(context.Background())
@@ -240,6 +434,10 @@ func (u *Uploader) Start(ctx context.Context, opts StartOptions) error {
 	u.pausedByWindow = false
 	u.stopReason = ""
 	u.startedAt = time.Now()
+	u.pausedAt = time.Time{}
+	u.windowPausedAt = time.Time{}
+	u.pausedTotal = 0
+	u.speedWin = newSpeedMeter(10 * time.Second)
 	u.bytesTotal = bytesTotal
 	u.bytesDone = 0
 	u.processed = 0
@@ -404,6 +602,12 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 		u.enqueued = nil
 		u.slots = nil
 		u.pathSlot = map[string]int{}
+		u.pausedAt = time.Time{}
+		u.windowPausedAt = time.Time{}
+		u.pausedTotal = 0
+		if u.speedWin != nil {
+			u.speedWin.Reset()
+		}
 		u.mu.Unlock()
 		u.finishRunRecord(runID, opts, stopped, reason, proc, suc, skp, fai, totalCnt, bd, threads, started)
 		u.notifyChange()
@@ -479,9 +683,13 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 		return
 	}
 
-	// Real mode: start local throttling proxy so upload_speed_limit_mb takes effect immediately (even if changed mid-run).
+	// Real mode: start local throttling proxy so upload_speed_limit_mb takes effect immediately (even if changed mid-run)
+	// and real-time wire upload speed is measured accurately without skipped-file inflation.
 	uploadProxy := u.proxy
 	if tp, tpErr := startThrottleProxy(u.proxy, u.limiter); tpErr == nil {
+		u.mu.Lock()
+		tp.SetMeter(u.speedWin)
+		u.mu.Unlock()
 		defer tp.Close()
 		uploadProxy = tp.URL()
 	} else if u.log != nil {
@@ -490,8 +698,9 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 	}
 
 	// Real mode: pull batches sized by thread count from the live queue so AppendUnits items are picked up seamlessly.
-	batchSize := uploadBatchSize(u.threads)
-	for start := 0; ; start += batchSize {
+	adaptiveThreads := u.threads
+	batchSize := uploadBatchSize(adaptiveThreads)
+	for start := 0; ; {
 		if !u.waitWindowAndPause(ctx, opts.Window) || ctx.Err() != nil {
 			break
 		}
@@ -507,31 +716,16 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 		chunk := make([]pipeline.Unit, end-start)
 		copy(chunk, u.queue[start:end])
 		u.mu.Unlock()
+		start = end
 
-		groups := map[string][]pipeline.Unit{}
-		groupOrder := []string{}
-		for _, unit := range chunk {
-			album := ""
-			switch opts.AlbumMode {
-			case "all":
-				album = opts.Album
-			case "albums":
-				album = unit.Album
-				if album == "" {
-					album = opts.Album
-				}
-			}
-			if _, ok := groups[album]; !ok {
-				groupOrder = append(groupOrder, album)
-			}
-			groups[album] = append(groups[album], unit)
-		}
+		batchQueue := buildUploadBatches(chunk, opts.AlbumMode, opts.Album)
 
-		for _, album := range groupOrder {
+		for _, ub := range batchQueue {
 			if !u.waitWindowAndPause(ctx, opts.Window) || ctx.Err() != nil {
 				break
 			}
-			batch := groups[album]
+			album := ub.album
+			batch := ub.units
 			pendingBatch := make([]pipeline.Unit, 0, len(batch))
 			for _, unit := range batch {
 				foundAny := false
@@ -568,12 +762,10 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 				maxRetries = 0
 			}
 			authErr := false
+			hadConflict := false
 			for attempt := 0; attempt <= maxRetries && len(pendingBatch) > 0; attempt++ {
 				if attempt > 0 {
-					backoff := time.Duration(1<<uint(attempt-1)) * time.Second
-					if backoff > 8*time.Second {
-						backoff = 8 * time.Second
-					}
+					backoff := retryUploadWait(attempt, hadConflict)
 					select {
 					case <-ctx.Done():
 					case <-time.After(backoff):
@@ -581,6 +773,11 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 				}
 				if !u.waitWindowAndPause(ctx, opts.Window) || ctx.Err() != nil {
 					break
+				}
+				attemptThreads := batchUploadThreads(u.threads, adaptiveThreads, attempt, hadConflict, ub.live)
+				if attempt > 0 && u.log != nil {
+					u.log.WithKey(context.Background(), logs.Info, "upload",
+						fmt.Sprintf("本批 %d 项开始第 %d/%d 次重试（并发 %d 线程）", len(pendingBatch), attempt, maxRetries, attemptThreads), "", runID)
 				}
 				files := make([]string, 0, len(pendingBatch)*2)
 				byPath := map[string]pipeline.Unit{}
@@ -598,7 +795,7 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 				if len(files) == 0 {
 					break
 				}
-				command, err := gotohp.UploadCommand(u.env, files, u.threads, uploadProxy, album, u.live, credential.Path)
+				command, err := gotohp.UploadCommand(u.env, files, attemptThreads, uploadProxy, album, u.live, credential.Path)
 				if err != nil {
 					u.mu.Lock()
 					u.stopReason = err.Error()
@@ -615,7 +812,10 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 				}
 
 				var retryUnits []pipeline.Unit
+				var conflictUnits []pipeline.Unit
 				retrySeen := map[int64]bool{}
+				conflictSeen := map[int64]bool{}
+				batchHadConflict := false
 				batchCtx, batchCancel := context.WithCancel(ctx)
 				u.mu.Lock()
 				if u.state != Running {
@@ -636,14 +836,37 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 						paths := gotohp.EventPaths(ev.Data)
 						if len(paths) > 0 {
 							p := paths[0]
+							slotKey := slotKeyFor(p)
+							if unit, exists := byPath[p]; exists && len(unit.AssetIDs) > 0 {
+								keyID := unit.AssetIDs[0]
+								if completedUnit[keyID] || retrySeen[keyID] {
+									u.clearProgressSlots(slotKey, paths)
+									return
+								}
+							}
 							bt, _ := ev.Data["BytesTotal"].(float64)
 							bd, _ := ev.Data["BytesUploaded"].(float64)
 							stStr, _ := ev.Data["Status"].(string)
-							pct := 0.0
-							if bt > 0 {
-								pct = bd / bt * 100
+							label, terminal := gotohp.NormalizeProgressStatus(stStr)
+							if terminal {
+								u.clearProgressSlots(slotKey, paths)
+								return
 							}
-							u.setProgressSlot(slotKeyFor(p), p, filepath.Base(p), stStr, pct, int64(bd))
+							hasProgress := bt > 0
+							pct := 0.0
+							if hasProgress {
+								pct = bd / bt * 100
+								if pct < 0 {
+									pct = 0
+								} else if pct > 100 {
+									pct = 100
+								}
+							}
+							wid, okWid := gotohp.EventWorkerID(ev.Data)
+							if !okWid {
+								wid = -1
+							}
+							u.setProgressSlotWithWorker(wid, slotKey, p, filepath.Base(p), label, pct, hasProgress, int64(bd))
 						}
 					case "result":
 						paths := gotohp.EventPaths(ev.Data)
@@ -660,7 +883,13 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 								break
 							}
 						}
-						u.clearProgressSlots(slotKey, paths)
+						clearPaths := append([]string{}, paths...)
+						if ok {
+							for _, rel := range matched.Rels {
+								clearPaths = append(clearPaths, filepath.Join(u.env.LibraryRoot, filepath.FromSlash(rel)))
+							}
+						}
+						u.clearProgressSlots(slotKey, clearPaths)
 						if !ok || len(matched.AssetIDs) == 0 {
 							return
 						}
@@ -684,6 +913,13 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 						errCls := gotohp.ErrorClass(errMsg)
 						if errCls == "auth" {
 							authErr = true
+						}
+						if errCls == "conflict" || errCls == "rate_limited" {
+							batchHadConflict = true
+						}
+						if status == "failed" && errCls == "conflict" && !conflictSeen[keyID] {
+							conflictSeen[keyID] = true
+							conflictUnits = append(conflictUnits, matched)
 						}
 						if status == "failed" && errCls != "auth" && attempt < maxRetries && ctx.Err() == nil {
 							if u.log != nil {
@@ -767,7 +1003,14 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 					if errCls == "auth" {
 						authErr = true
 					}
+					if errCls == "conflict" || errCls == "rate_limited" {
+						batchHadConflict = true
+					}
 					keyID := unit.AssetIDs[0]
+					if errCls == "conflict" && !conflictSeen[keyID] {
+						conflictSeen[keyID] = true
+						conflictUnits = append(conflictUnits, unit)
+					}
 					if errCls != "auth" && attempt < maxRetries {
 						if u.log != nil {
 							u.log.WithKey(context.Background(), logs.Warn, "upload",
@@ -800,11 +1043,51 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 					})
 				}
 
+				u.reconcileCloudMu.Lock()
+				reconcileCloud := u.reconcileCloud
+				u.reconcileCloudMu.Unlock()
+				if len(retryUnits) > 0 && len(conflictUnits) > 0 && reconcileCloud != nil && attempt < maxRetries && ctx.Err() == nil {
+					vctx, vcancel := context.WithTimeout(ctx, 6*time.Minute)
+					verr := reconcileCloud(vctx)
+					vcancel()
+					if verr != nil {
+						if u.log != nil {
+							u.log.WithKey(context.Background(), logs.Warn, "upload",
+								"409 冲突后云端核对失败，稍后直接重试："+truncateErr(verr.Error()), "", runID)
+						}
+					} else {
+						resolved := u.verifyConflictUnits(ctx, runID, conflictUnits, startedStr, completedUnit)
+						if len(resolved) > 0 {
+							kept := make([]pipeline.Unit, 0, len(retryUnits))
+							for _, unit := range retryUnits {
+								done := false
+								for _, id := range unit.AssetIDs {
+									if resolved[id] {
+										done = true
+										break
+									}
+								}
+								if done {
+									continue
+								}
+								kept = append(kept, unit)
+							}
+							retryUnits = kept
+						}
+					}
+				}
+				if len(retryUnits) > 0 && batchHadConflict {
+					adaptiveThreads = adaptiveUploadThreads(adaptiveThreads, u.threads, true)
+				} else {
+					adaptiveThreads = adaptiveUploadThreads(adaptiveThreads, u.threads, false)
+				}
 				if authErr || ctx.Err() != nil || len(retryUnits) == 0 {
 					break
 				}
+				hadConflict = batchHadConflict
 				pendingBatch = retryUnits
 			}
+			batchSize = uploadBatchSize(adaptiveThreads)
 
 			u.mu.Lock()
 			done, suc, skp, fai, bd := u.processed, u.succeeded, u.skipped, u.failed, u.bytesDone
@@ -864,6 +1147,7 @@ func (u *Uploader) waitWindowAndPause(ctx context.Context, window string) bool {
 	if !inWindow(window, time.Now()) {
 		u.mu.Lock()
 		u.pausedByWindow = true
+		u.windowPausedAt = time.Now()
 		u.mu.Unlock()
 		for !inWindow(window, time.Now()) {
 			if ctx.Err() != nil {
@@ -879,6 +1163,10 @@ func (u *Uploader) waitWindowAndPause(ctx context.Context, window string) bool {
 			}
 		}
 		u.mu.Lock()
+		if !u.windowPausedAt.IsZero() {
+			u.pausedTotal += time.Since(u.windowPausedAt)
+			u.windowPausedAt = time.Time{}
+		}
 		u.pausedByWindow = false
 		u.mu.Unlock()
 	}
@@ -927,6 +1215,97 @@ func (u *Uploader) markUnit(runID int64, unit pipeline.Unit, status, mediaKey, e
 	}
 }
 
+func (u *Uploader) verifyConflictUnits(ctx context.Context, runID int64, conflicts []pipeline.Unit, startedStr string, completedUnit map[int64]bool) map[int64]bool {
+	resolved := map[int64]bool{}
+	if len(conflicts) == 0 || u.reader == nil {
+		return resolved
+	}
+	for _, unit := range conflicts {
+		ids := unit.PendingIDs
+		if len(ids) == 0 {
+			ids = unit.AssetIDs
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		keyID := unit.AssetIDs[0]
+		if keyID == 0 {
+			keyID = ids[0]
+		}
+		if completedUnit[keyID] || resolved[keyID] {
+			continue
+		}
+		allDone := true
+		mediaKey := ""
+		for _, id := range ids {
+			var st, mk, sha1 string
+			if err := u.reader.QueryRowContext(ctx, "SELECT status, COALESCE(media_key,''), COALESCE(sha1,'') FROM assets WHERE id=?", id).Scan(&st, &mk, &sha1); err != nil {
+				allDone = false
+				break
+			}
+			if st != "uploaded" && st != "remote_duplicate" {
+				allDone = false
+				break
+			}
+			if st == "remote_duplicate" {
+				var exact int
+				err := u.reader.QueryRowContext(ctx,
+					"SELECT 1 FROM remote_assets WHERE (COALESCE(sha1,'') <> '' AND sha1 = ?) OR (COALESCE(media_key,'') <> '' AND media_key = ?) LIMIT 1",
+					sha1, mk).Scan(&exact)
+				if err != nil || exact != 1 {
+					allDone = false
+					break
+				}
+			}
+			if mk != "" {
+				mediaKey = mk
+			}
+		}
+		if !allDone {
+			continue
+		}
+		// Only credit the pending members that actually reached Google. A Live
+		// Photo unit may already have one member uploaded, so PendingIDs is the
+		// authoritative set for this conflict verification.
+		pendingUnit := unit
+		pendingUnit.PendingIDs = ids
+		pendingSize := int64(0)
+		for _, id := range ids {
+			var sz int64
+			if err := u.reader.QueryRowContext(ctx, "SELECT COALESCE(size,0) FROM assets WHERE id=?", id).Scan(&sz); err == nil {
+				pendingSize += sz
+			}
+		}
+		pendingUnit.Size = pendingSize
+		u.markUnit(runID, pendingUnit, "uploaded", mediaKey, "", "")
+		u.mu.Lock()
+		u.processed++
+		u.succeeded++
+		u.bytesDone += pendingSize
+		done, suc, skp, fai, bd := u.processed, u.succeeded, u.skipped, u.failed, u.bytesDone
+		total, bytesTotal := u.total, u.bytesTotal
+		elapsed := time.Since(u.startedAt).Seconds()
+		u.mu.Unlock()
+		u.maybeSyncRunProgress(runID, done, suc, skp, fai, bd, total)
+		rate, eta := speedAndETA(elapsed, bd, bytesTotal, done, total)
+		if u.hub != nil {
+			u.hub.SetProgress(hub.Progress{
+				Kind: "upload", Phase: "uploading", Running: true, Done: done, Total: total,
+				BytesDone: bd, BytesTotal: bytesTotal, Rate: rate, SpeedBPS: rate, ETASec: eta,
+				StartedAt: startedStr, Cancelable: true,
+			})
+		}
+		for _, id := range ids {
+			resolved[id] = true
+		}
+		if u.log != nil {
+			u.log.WithKey(context.Background(), logs.Info, "upload",
+				fmt.Sprintf("409 冲突后核对确认已在 Google，已自动记为成功：%s", strings.Join(unit.Rels, ", ")), "", runID)
+		}
+	}
+	return resolved
+}
+
 func (u *Uploader) maybeSyncRunProgress(runID, processed, succeeded, skipped, failed, bytesDone, total int64) {
 	if processed%5 == 0 || (total > 0 && processed >= total) {
 		u.syncRunProgress(runID, processed, succeeded, skipped, failed, bytesDone)
@@ -962,7 +1341,7 @@ func (u *Uploader) finishRunRecord(runID int64, opts StartOptions, stopped bool,
 		u.log.WithKey(context.Background(), logs.Info, "upload",
 			fmt.Sprintf("上传 #%d 结束：成功 %d，跳过 %d，失败 %d", runID, succeeded, skipped, failed), "", runID)
 	}
-	if u.alerts != nil && mode == "real" && processed > 0 && !strings.Contains(stopReason, "认证失败") {
+	if u.alerts != nil && mode == "real" && processed > 0 && !strings.Contains(stopReason, "认证失败") && !strings.Contains(stopReason, "容器重启") {
 		elapsed := time.Since(startedAt)
 		if threads <= 0 {
 			threads = 16
@@ -1095,6 +1474,14 @@ func (u *Uploader) Pause() error {
 		return errors.New("上传任务未在运行")
 	}
 	u.state = Paused
+	u.pausedAt = time.Now()
+	if u.speedWin != nil {
+		u.speedWin.Reset()
+	}
+	for i := range u.slots {
+		u.slots[i] = inflightSlot{}
+	}
+	u.pathSlot = map[string]int{}
 	if u.batchCancel != nil {
 		u.batchPaused = true
 		u.batchCancel()
@@ -1107,6 +1494,17 @@ func (u *Uploader) Resume() error {
 	defer u.mu.Unlock()
 	if u.state != Paused {
 		return errors.New("上传任务未暂停")
+	}
+	if !u.pausedAt.IsZero() {
+		if !u.pausedByWindow || u.windowPausedAt.IsZero() {
+			u.pausedTotal += time.Since(u.pausedAt)
+		} else if u.pausedAt.Before(u.windowPausedAt) {
+			u.pausedTotal += u.windowPausedAt.Sub(u.pausedAt)
+		}
+		u.pausedAt = time.Time{}
+	}
+	if u.speedWin != nil {
+		u.speedWin.Reset()
 	}
 	u.state = Running
 	return nil
@@ -1138,9 +1536,14 @@ func (u *Uploader) stopWithReason(reason string) error {
 }
 
 func (u *Uploader) setProgressSlot(slotKey, path, name, status string, pct float64, bytesDone int64) {
+	u.setProgressSlotWithWorker(-1, slotKey, path, name, status, pct, true, bytesDone)
+}
+
+func (u *Uploader) setProgressSlotWithWorker(workerID int, slotKey, path, name, status string, pct float64, hasProgress bool, bytesDone int64) {
 	if slotKey == "" {
 		slotKey = path
 	}
+	now := time.Now()
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.pathSlot == nil {
@@ -1153,39 +1556,64 @@ func (u *Uploader) setProgressSlot(slotKey, path, name, status string, pct float
 		}
 		u.slots = make([]inflightSlot, n)
 	}
-	idx, ok := u.pathSlot[slotKey]
-	if !ok && path != "" && path != slotKey {
-		idx, ok = u.pathSlot[path]
-	}
-	if !ok {
-		idx = -1
-		for i := range u.slots {
-			if !u.slots[i].active {
-				idx = i
-				break
+	idx := -1
+	if workerID >= 0 && workerID < len(u.slots) {
+		idx = workerID
+		// If this unit previously lived in another slot, clear the old slot so it never duplicates.
+		if prevIdx, exists := u.pathSlot[slotKey]; exists && prevIdx != idx && prevIdx >= 0 && prevIdx < len(u.slots) {
+			u.slots[prevIdx] = inflightSlot{}
+		}
+		for k, v := range u.pathSlot {
+			if v == idx && k != slotKey {
+				delete(u.pathSlot, k)
 			}
 		}
-		if idx < 0 {
-			// Keep slot count strictly capped at len(u.slots) (= threads); reuse the slot closest to completion.
-			bestIdx := 0
-			bestProg := -1.0
+	} else {
+		var ok bool
+		idx, ok = u.pathSlot[slotKey]
+		if !ok && path != "" && path != slotKey {
+			idx, ok = u.pathSlot[path]
+		}
+		if !ok {
+			idx = -1
 			for i := range u.slots {
-				if u.slots[i].progress > bestProg {
-					bestProg = u.slots[i].progress
-					bestIdx = i
+				if !u.slots[i].active {
+					idx = i
+					break
 				}
 			}
-			idx = bestIdx
-			for k, v := range u.pathSlot {
-				if v == idx {
-					delete(u.pathSlot, k)
+			if idx < 0 {
+				// Keep slot count strictly capped at len(u.slots) (= threads); evict the stalest (LRU) slot
+				// so zombie 0% entries can never starve actively uploading files.
+				bestIdx := 0
+				oldest := u.slots[0].updatedAt
+				for i := 1; i < len(u.slots); i++ {
+					if u.slots[i].updatedAt.Before(oldest) {
+						oldest = u.slots[i].updatedAt
+						bestIdx = i
+					}
+				}
+				idx = bestIdx
+				for k, v := range u.pathSlot {
+					if v == idx {
+						delete(u.pathSlot, k)
+					}
 				}
 			}
 		}
 	}
 	u.pathSlot[slotKey] = idx
 	if idx >= 0 && idx < len(u.slots) {
-		u.slots[idx] = inflightSlot{path: slotKey, name: name, status: status, progress: pct, bytesDone: bytesDone, active: true}
+		u.slots[idx] = inflightSlot{
+			path:        slotKey,
+			name:        name,
+			status:      status,
+			progress:    pct,
+			hasProgress: hasProgress,
+			bytesDone:   bytesDone,
+			updatedAt:   now,
+			active:      true,
+		}
 	}
 }
 
@@ -1230,6 +1658,11 @@ func (u *Uploader) StatusPayload(ctx context.Context) map[string]any {
 	pausedWin := u.pausedByWindow
 	stopReason := u.stopReason
 	started := u.startedAt
+	pausedAt := u.pausedAt
+	windowPausedAt := u.windowPausedAt
+	pausedTotal := u.pausedTotal
+	speedWin := u.speedWin
+	curState := u.state
 	done := u.processed
 	suc := u.succeeded
 	skp := u.skipped
@@ -1251,14 +1684,29 @@ func (u *Uploader) StatusPayload(ctx context.Context) map[string]any {
 	inf := serializeSlots(u.slots, keepEmpty)
 	u.mu.Unlock()
 
+	elapsedSec := effectiveElapsed(started, pausedAt, windowPausedAt, pausedTotal, curState == Paused).Seconds()
 	var speed, eta float64
-	if active && !started.IsZero() {
-		speed, eta = speedAndETA(time.Since(started).Seconds(), effBD, bt, done, total)
+	if curState == Running && !started.IsZero() {
+		avgRate, avgETA := speedAndETA(elapsedSec, effBD, bt, done, total)
+		if runMode == "real" && speedWin != nil {
+			liveRate := speedWin.Rate()
+			speed = liveRate
+			if liveRate > 0 && bt > effBD {
+				eta = float64(bt-effBD) / liveRate
+			} else if avgRate > 0 && elapsedSec >= 3.0 {
+				eta = avgETA
+			}
+		} else {
+			speed, eta = avgRate, avgETA
+		}
 	}
 	out := map[string]any{
 		"state": state, "active": active, "phase": phase, "threads": threads,
 		"paused_by_window": pausedWin, "stop_reason": stopReason,
 		"speed_bps": speed, "inflight": inf, "real_block": u.env.RealUploadBlock(),
+	}
+	if active && !started.IsZero() {
+		out["elapsed_sec"] = int64(elapsedSec)
 	}
 	if eta > 0 {
 		out["eta_seconds"] = int64(eta)
@@ -1375,6 +1823,10 @@ type Downloader struct {
 	pausedByWindow bool
 	stopReason     string
 	startedAt      time.Time
+	pausedAt       time.Time
+	pausedTotal    time.Duration
+	windowPausedAt time.Time
+	speedWin       *speedMeter
 	done           int64
 	succeeded      int64
 	skipped        int64
@@ -1453,6 +1905,10 @@ func (d *Downloader) Start(ctx context.Context, mode string, limit int) error {
 	d.pausedByWindow = false
 	d.stopReason = ""
 	d.startedAt = time.Now()
+	d.pausedAt = time.Time{}
+	d.windowPausedAt = time.Time{}
+	d.pausedTotal = 0
+	d.speedWin = newSpeedMeter(10 * time.Second)
 	d.done = 0
 	d.succeeded = 0
 	d.skipped = 0
@@ -1507,6 +1963,12 @@ func (d *Downloader) run(ctx context.Context, mode string, limit int) {
 		d.state = Idle
 		d.cancel = nil
 		d.pausedByWindow = false
+		d.pausedAt = time.Time{}
+		d.windowPausedAt = time.Time{}
+		d.pausedTotal = 0
+		if d.speedWin != nil {
+			d.speedWin.Reset()
+		}
 		d.slots = nil
 		d.mu.Unlock()
 		d.finishRunRecord(runID, mode, dc, stopped, pausedForDisk, reason, done, suc, skp, fai, totalCnt, bd, started)
@@ -1575,6 +2037,7 @@ func (d *Downloader) run(ctx context.Context, mode string, limit int) {
 					if !inWindow(dc.window, time.Now()) {
 						d.mu.Lock()
 						d.pausedByWindow = true
+						d.windowPausedAt = time.Now()
 						done := d.done
 						d.mu.Unlock()
 						d.hub.SetProgress(hub.Progress{Kind: "download", Phase: "paused", Running: true, Done: done, Total: total, StartedAt: startedStr, Cancelable: true})
@@ -1589,6 +2052,10 @@ func (d *Downloader) run(ctx context.Context, mode string, limit int) {
 							}
 						}
 						d.mu.Lock()
+						if !d.windowPausedAt.IsZero() {
+							d.pausedTotal += time.Since(d.windowPausedAt)
+							d.windowPausedAt = time.Time{}
+						}
 						d.pausedByWindow = false
 						d.mu.Unlock()
 					}
@@ -1672,7 +2139,7 @@ func (d *Downloader) run(ctx context.Context, mode string, limit int) {
 
 					d.mu.Lock()
 					if slotIdx < len(d.slots) {
-						d.slots[slotIdx] = inflightSlot{path: it.mediaKey, name: it.filename, status: "下载中", progress: 0, active: true}
+						d.slots[slotIdx] = inflightSlot{path: it.mediaKey, name: it.filename, status: "下载中", progress: 0, hasProgress: true, updatedAt: time.Now(), active: true}
 					}
 					d.mu.Unlock()
 
@@ -1687,6 +2154,8 @@ func (d *Downloader) run(ctx context.Context, mode string, limit int) {
 							if slotIdx < len(d.slots) {
 								d.slots[slotIdx].status = fmt.Sprintf("重试 %d/%d", attempt, maxRetries)
 								d.slots[slotIdx].progress = 0
+								d.slots[slotIdx].hasProgress = false
+								d.slots[slotIdx].updatedAt = time.Now()
 							}
 							d.mu.Unlock()
 							select {
@@ -1704,11 +2173,23 @@ func (d *Downloader) run(ctx context.Context, mode string, limit int) {
 							if refresh {
 								it.url = ""
 							}
+							var prevWritten int64
+							if st, statErr := os.Stat(d.stagingPathFor(it, dc)); statErr == nil && st.Mode().IsRegular() {
+								prevWritten = st.Size()
+							}
 							lastErr = d.downloadOneWithOptions(workerCtx, it, dc, refresh, func(pct float64, written int64) {
+								if delta := written - prevWritten; delta > 0 {
+									prevWritten = written
+									if d.speedWin != nil {
+										d.speedWin.Add(delta)
+									}
+								}
 								d.mu.Lock()
 								if slotIdx < len(d.slots) && d.slots[slotIdx].active {
 									d.slots[slotIdx].progress = pct
+									d.slots[slotIdx].hasProgress = true
 									d.slots[slotIdx].bytesDone = written
+									d.slots[slotIdx].updatedAt = time.Now()
 								}
 								d.mu.Unlock()
 							})
@@ -1886,7 +2367,7 @@ func (d *Downloader) finishRunRecord(runID int64, mode string, dc *downloadConte
 		d.log.WithKey(context.Background(), logs.Info, "download",
 			fmt.Sprintf("下载 #%d 结束：成功 %d，跳过 %d，失败 %d", runID, succeeded, skipped, failed), "", runID)
 	}
-	if d.alerts != nil && mode == "real" && processed > 0 && !pausedForDisk {
+	if d.alerts != nil && mode == "real" && processed > 0 && !pausedForDisk && !strings.Contains(stopReason, "容器重启") {
 		elapsed := time.Since(startedAt)
 		dataSize := "0 B"
 		if bytesDone > 0 {
@@ -2186,15 +2667,38 @@ func (d *Downloader) downloadOneWithOptions(ctx context.Context, it remoteItem, 
 	if err := os.MkdirAll(d.env.DownloadDir, 0o755); err != nil {
 		return err
 	}
-	_, folderTarget := dc.targetPath(it, it.contentDigest(), d.env.DownloadDir, strings.Trim(d.env.DownloadMount, "/"))
+	rel, folderTarget := dc.targetPath(it, it.contentDigest(), d.env.DownloadDir, strings.Trim(d.env.DownloadMount, "/"))
 	targetDir := filepath.Dir(folderTarget)
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {
 		return err
 	}
-	staging := filepath.Join(targetDir, ".gotohp-tmp-"+it.mediaKeySafe())
-	_ = os.Remove(staging)
-	actual, err := d.fetchRemoteWithProgress(ctx, url, staging, it.size, dc.http, onProg)
+	staging := filepath.Join(targetDir, PartialFileName(it.mediaKey))
+	unlock, lockErr := d.lockDownloadKey(staging)
+	if lockErr != nil {
+		return fmt.Errorf("无法获取下载锁：%s：%w", it.filename, lockErr)
+	}
+	defer unlock()
+	offset, knownTotal := d.prepareDownloadPartial(ctx, it, staging, rel)
+	actual, err := d.fetchRemoteResume(ctx, url, staging, it.size, knownTotal, dc.http, onProg, func(total int64) {
+		if total > 0 {
+			knownTotal = total
+			d.upsertDownloadPartial(ctx, downloadPartial{
+				mediaKey: it.mediaKey, targetRel: rel, expectedSize: total, downloaded: offset,
+			})
+		}
+	}, func(written int64) {
+		d.upsertDownloadPartial(ctx, downloadPartial{
+			mediaKey: it.mediaKey, targetRel: rel, expectedSize: knownTotal, downloaded: written,
+		})
+	})
 	if err != nil {
+		if actual > 0 {
+			d.upsertDownloadPartial(ctx, downloadPartial{
+				mediaKey: it.mediaKey, targetRel: rel, expectedSize: knownTotal, downloaded: actual,
+			})
+		} else {
+			d.deleteDownloadPartial(ctx, it.mediaKey)
+		}
 		return err
 	}
 	digest := ""
@@ -2202,8 +2706,13 @@ func (d *Downloader) downloadOneWithOptions(ctx context.Context, it remoteItem, 
 		digest, err = fileSHA1(staging)
 		if err != nil {
 			_ = os.Remove(staging)
+			d.deleteDownloadPartial(ctx, it.mediaKey)
 			return err
 		}
+		// Google Storage Saver may re-encode/re-mux the original bytes; a SHA1
+		// mismatch alone is not an error for fresh downloads. The 416 shortcut
+		// now goes through the same verify path, and stale partials are guarded
+		// by target_rel, Content-Range validation, and per-key locking.
 	} else {
 		digest = it.sha1
 	}
@@ -2212,13 +2721,17 @@ func (d *Downloader) downloadOneWithOptions(ctx context.Context, it remoteItem, 
 	linkErr := os.Link(staging, target)
 	d.linkMu.Unlock()
 	if linkErr != nil {
-		_ = os.Remove(staging)
+		// Preserve the completed partial so a retry can relink without redownloading.
+		d.upsertDownloadPartial(ctx, downloadPartial{
+			mediaKey: it.mediaKey, targetRel: rel, expectedSize: actual, downloaded: actual,
+		})
 		if os.IsExist(linkErr) {
 			return errors.New("目标文件已存在，拒绝覆盖")
 		}
 		return fmt.Errorf("写入目标失败（拒绝覆盖）: %w", linkErr)
 	}
 	_ = os.Remove(staging)
+	d.deleteDownloadPartial(ctx, it.mediaKey)
 	if it.takenAt > 0 {
 		t := time.Unix(it.takenAt, 0)
 		_ = os.Chtimes(target, t, t)
@@ -2263,23 +2776,7 @@ func (it remoteItem) contentDigest() string {
 }
 
 func (it remoteItem) mediaKeySafe() string {
-	out := make([]byte, 0, len(it.mediaKey))
-	for i := 0; i < len(it.mediaKey); i++ {
-		c := it.mediaKey[i]
-		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '-', c == '_':
-			out = append(out, c)
-		default:
-			out = append(out, '_')
-		}
-	}
-	if len(out) > 60 {
-		out = out[:60]
-	}
-	if len(out) == 0 {
-		return "item"
-	}
-	return string(out)
+	return safeMediaKey(it.mediaKey)
 }
 
 func (d *Downloader) Pause() error {
@@ -2289,6 +2786,10 @@ func (d *Downloader) Pause() error {
 		return errors.New("下载任务未在运行")
 	}
 	d.state = Paused
+	d.pausedAt = time.Now()
+	if d.speedWin != nil {
+		d.speedWin.Reset()
+	}
 	return nil
 }
 
@@ -2297,6 +2798,17 @@ func (d *Downloader) Resume() error {
 	defer d.mu.Unlock()
 	if d.state != Paused {
 		return errors.New("下载任务未暂停")
+	}
+	if !d.pausedAt.IsZero() {
+		if !d.pausedByWindow || d.windowPausedAt.IsZero() {
+			d.pausedTotal += time.Since(d.pausedAt)
+		} else if d.pausedAt.Before(d.windowPausedAt) {
+			d.pausedTotal += d.windowPausedAt.Sub(d.pausedAt)
+		}
+		d.pausedAt = time.Time{}
+	}
+	if d.speedWin != nil {
+		d.speedWin.Reset()
 	}
 	d.state = Running
 	return nil
@@ -2337,6 +2849,11 @@ func (d *Downloader) StatusPayload(ctx context.Context) map[string]any {
 	pausedWin := d.pausedByWindow
 	stopReason := d.stopReason
 	started := d.startedAt
+	pausedAt := d.pausedAt
+	windowPausedAt := d.windowPausedAt
+	pausedTotal := d.pausedTotal
+	speedWin := d.speedWin
+	curState := d.state
 	done := d.done
 	suc := d.succeeded
 	skp := d.skipped
@@ -2361,14 +2878,29 @@ func (d *Downloader) StatusPayload(ctx context.Context) map[string]any {
 	keepEmpty := d.state == Running || d.state == Paused
 	inf := serializeSlots(d.slots, keepEmpty)
 	d.mu.Unlock()
+	elapsedSec := effectiveElapsed(started, pausedAt, windowPausedAt, pausedTotal, curState == Paused).Seconds()
 	var speed, eta float64
-	if active && !started.IsZero() {
-		speed, eta = speedAndETA(time.Since(started).Seconds(), effBD, bt, done, total)
+	if curState == Running && !started.IsZero() {
+		avgRate, avgETA := speedAndETA(elapsedSec, effBD, bt, done, total)
+		if runMode == "real" && speedWin != nil {
+			liveRate := speedWin.Rate()
+			speed = liveRate
+			if liveRate > 0 && bt > effBD {
+				eta = float64(bt-effBD) / liveRate
+			} else if avgRate > 0 && elapsedSec >= 3.0 {
+				eta = avgETA
+			}
+		} else {
+			speed, eta = avgRate, avgETA
+		}
 	}
 	out := map[string]any{
 		"state": state, "active": active, "paused_by_window": pausedWin,
 		"stop_reason": stopReason, "speed_bps": speed, "threads": threads,
 		"inflight": inf,
+	}
+	if active && !started.IsZero() {
+		out["elapsed_sec"] = int64(elapsedSec)
 	}
 	if eta > 0 {
 		out["eta_seconds"] = int64(eta)
@@ -2462,6 +2994,28 @@ func (d *Downloader) Failures(ctx context.Context, runID int64) []map[string]any
 	return out
 }
 
+func effectiveElapsed(started, pausedAt, windowPausedAt time.Time, pausedTotal time.Duration, paused bool) time.Duration {
+	if started.IsZero() {
+		return 0
+	}
+	end := time.Now()
+	var activePauseStart time.Time
+	if paused && !pausedAt.IsZero() {
+		activePauseStart = pausedAt
+	}
+	if !windowPausedAt.IsZero() && (activePauseStart.IsZero() || windowPausedAt.Before(activePauseStart)) {
+		activePauseStart = windowPausedAt
+	}
+	if !activePauseStart.IsZero() && activePauseStart.Before(end) {
+		end = activePauseStart
+	}
+	d := end.Sub(started) - pausedTotal
+	if d < 0 {
+		return 0
+	}
+	return d
+}
+
 func speedAndETA(elapsed float64, bd, bt, done, total int64) (rate, eta float64) {
 	if elapsed <= 0 {
 		return 0, 0
@@ -2476,4 +3030,33 @@ func speedAndETA(elapsed float64, bd, bt, done, total int64) (rate, eta float64)
 		}
 	}
 	return rate, eta
+}
+
+// lockDownloadKey locks the staging key across goroutines and processes using
+// 64 fixed bucketed lock files under WorkDir so user download folders stay clean.
+func (d *Downloader) lockDownloadKey(staging string) (func(), error) {
+	if d == nil || staging == "" {
+		return func() {}, nil
+	}
+	lockDir := filepath.Join(os.TempDir(), "gotohp-dl-locks")
+	if strings.TrimSpace(d.env.WorkDir) != "" {
+		lockDir = filepath.Join(d.env.WorkDir, "locks")
+	}
+	if err := os.MkdirAll(lockDir, 0o700); err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256([]byte(staging))
+	lockPath := filepath.Join(lockDir, fmt.Sprintf("dl-%02x.lock", sum[0]%64))
+	lock, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		_ = lock.Close()
+		return nil, err
+	}
+	return func() {
+		_ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+		_ = lock.Close()
+	}, nil
 }

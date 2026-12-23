@@ -530,7 +530,7 @@ function patchTaskSlots(infEl,list){
   if(!nameEl||!pctEl||!bar)return false;
   if(f.empty){
    if(!el.classList.contains('empty-slot'))el.classList.add('empty-slot');
-   const w=T('等待中…');
+   const w=T('空闲（等待下一批）');
    if(nameEl.textContent!==w)nameEl.textContent=w;
    if(pctEl.textContent!=='')pctEl.textContent='';
    if(bar.style.width!=='0%')bar.style.width='0%';
@@ -619,6 +619,7 @@ function observeThumbs(root){
 }
 function etaMain(st,running,fallbackMsg){
  if(!running)return '';
+ if(st&&st.state==='paused')return '已暂停';
  const eta=st&&st.eta_seconds;
  if(eta!=null&&eta>=0)return '预计剩余 '+durSec(eta);
  return fallbackMsg||'正在估算剩余时间…';
@@ -785,7 +786,7 @@ const seg=(items,cur,a)=>`<div class=seg>${items.map(([v,l])=>`<button class='${
 function crumbs(path,a){const parts=path?path.split('/'):[];return `<div class=crumbs><a data-act=${a} data-path=''>整个图库</a>${parts.map((p,i)=>` › <a data-act=${a} data-path='${esc(parts.slice(0,i+1).join('/'))}'>${esc(p)}</a>`).join('')}</div>`}
 function treeRow(n,self){
  const st=n.stats||{},drill=!self&&n.has_children,name=self?(n.path?`「${esc(n.name)}」`:'整个图库'):esc(n.name),state=n.upload;
- const meta=`${num(st.files)} 个文件 · ${size(st.size)} · ${num(st.queued)} 待上传 · ${num(st.google)} 已在 Google`;
+ const meta=`${num(st.files)} 个文件 · ${size(st.size)} · ${num((st.queued||0)+(st.failed||0))} 待上传 · ${num(st.google)} 已在 Google`;
  return `<div class='row ${self?'self':''}'>
  <button class='tick ${state}' data-act=scope data-path='${esc(n.path)}' data-on=${state==='on'?0:1} title='${state==='on'?'取消上传':'选择上传'}'></button>
  <div class=grow>${drill?`<a class=folder data-act=lib-go data-path='${esc(n.path)}'>`:`<span class=folder>`}${self?'':ICON.folder}<b>${name}</b>${drill?'</a>':'</span>'}<div class=meta>${meta}</div></div>
@@ -916,10 +917,10 @@ function isCalculating(r,kind){
 function inflightHtml(list){
  return (list||[]).map((f,i)=>{
   const slot=f.slot!=null?f.slot:i;
-  if(f.empty)return `<div class='inflight-item empty-slot' data-slot=${slot}><div class=inflight-top><span class=inflight-name>等待中…</span><em class=inflight-pct></em></div><div class=mini-prog><i style='width:0%'></i></div></div>`;
+  if(f.empty)return `<div class='inflight-item empty-slot' data-slot=${slot}><div class=inflight-top><span class=inflight-name>${esc(T('空闲（等待下一批）'))}</span><em class=inflight-pct></em></div><div class=mini-prog><i style='width:0%'></i></div></div>`;
   const hasP=f.progress!=null&&!isNaN(Number(f.progress));
   const p=hasP?Math.max(0,Math.min(100,Math.round(Number(f.progress)))):0;
-  const txt=hasP?p+'%':esc(f.status||'');
+  const txt=hasP?p+'%':esc(T(String(f.status||'')));
   return `<div class=inflight-item data-slot=${slot}><div class=inflight-top><span class=inflight-name>${esc(f.name)}</span><em class=inflight-pct>${txt}</em></div><div class=mini-prog><i style='width:${hasP?p:0}%'></i></div></div>`;
  }).join('');
 }
@@ -946,7 +947,7 @@ function ovTaskSpecs(d,u,dlRun){
  const localReady=!!((d&&d.mounts&&d.mounts.length)||r.has_mounts||(sfInfo&&sfInfo.configured)),dlProv=!!(d&&d.download&&d.download.provider);
  const upActive=ACTIVE.includes(u.state),dlActive=ACTIVE.includes(dlRun.state);
  const dlTodo=Number(dlCounts.pending||0)+Number(dlCounts.failed||0);
- const upWait=(r.upload_ready===false)?(isCalculating(r,'up')?'正在补算索引…':localReady?'待核对':'请先挂载图库目录'):`待上传 ${num(t.units)} 项 · ${size(t.queued_size)}`;
+ const upWait=(r.upload_ready===false)?(isCalculating(r,'up')?'正在补算索引…':localReady?'待核对':'请先挂载图库目录'):`待上传 ${num(t.units)} 项 · ${size((t.queued_size||0)+(t.failed_size||0))}`;
  const dlWait=(r.download_ready===false)?(isCalculating(r,'dl')?'正在补算索引…':dlProv?'待核对':'请先登录 Google 账号'):`待下载 ${num(dlTodo)} 项 · ${num(dlCounts.done)} 已下载`;
  const upBlk=d.safety.real_block||(dlActive?'云端下载进行中，暂不可开始上传':'');
  const dlBlk=d.safety.download_block||(upActive?'上传进行中，暂不可开始下载':'');
@@ -989,7 +990,7 @@ function ovHeroHtml(d,configured){
  return `${ring(pct(t.google,t.files))}<div class=hero-grid>
  ${stat(num(t.files),'照片和视频',size(t.size))}
  ${stat(num(t.google),'已在 Google',pct(t.google,t.files)+'%','green')}
- ${stat((r.upload_ready===false)?(isCalculating(r,'up')?'正在补算索引…':((r.unhashed_in_scope||0)>0?'索引未完成':(configured?'待核对':'—'))):num(t.queued),'待上传',(r.upload_ready===false)?(isCalculating(r,'up')?'等待核算完成解锁':((configured||(r.unhashed_in_scope||0)>0)?'点击右上角刷新索引':'请先在设置中配置')):size(t.queued_size)+' · '+num(t.units)+' 项','blue')}
+ ${stat((r.upload_ready===false)?(isCalculating(r,'up')?'正在补算索引…':((r.unhashed_in_scope||0)>0?'索引未完成':(configured?'待核对':'—'))):num((t.queued||0)+(t.failed||0)),'待上传',(r.upload_ready===false)?(isCalculating(r,'up')?'等待核算完成解锁':((configured||(r.unhashed_in_scope||0)>0)?'点击右上角刷新索引':'请先在设置中配置')):size((t.queued_size||0)+(t.failed_size||0))+' · '+num(t.units)+' 项','blue')}
  ${stat(num(t.live),'Live Photo',t.live_units?num(t.live_units)+' 组待传':'已配对')}
  ${stat(num(t.duplicate),'本地重复','只传一份','purple')}
  ${Number(t.failed)>0?stat(num(t.failed),'上传失败','下次自动重试','red'):stat(num(t.excluded),'不上传',t.ignored?num(t.ignored)+' 已忽略':'按目录/格式排除')}
@@ -1001,7 +1002,7 @@ function ovHeroHtml(d,configured){
    <ul>
     <li><b>照片和视频</b><span>全部未删除物理文件，Live Photo 的静态图与短视频各计 1 个</span></li>
     <li><b>已在 Google</b><span>已上传成功或云端对账命中的文件数，左侧圆环为其占比</span></li>
-    <li><b>待上传</b><span>主数字为待传文件数，副文案项数为合并 Live Photo 配对后的实际任务单元数</span></li>
+    <li><b>待上传</b><span>主数字为尚未上传成功的总文件数（含失败待重试），副文案项数为实际任务单元数（同样包含失败待重试项，Live Photo 合并为 1 组）</span></li>
     <li><b>Live Photo</b><span>主数字为全库已配对动态照片组数，待传含双方均未传及仅短视频待补传</span></li>
     <li><b>本地重复</b><span>SHA1 相同的本地副本只上传主副本，其余自动跳过</span></li>
     <li><b>不上传 / 失败</b><span>存在上传失败时显示红色失败数，失败为 0 时显示被目录或格式排除的文件数</span></li>
@@ -1010,7 +1011,7 @@ function ovHeroHtml(d,configured){
  </div>`;
 }
 function ovMountsHtml(d){
- return (d.mounts||[]).map(m=>{const st=d.library&&d.library.mounts&&d.library.mounts[m.name];const dlDir=!!m.is_download;return `<div class=row><div class=grow><div class=mount-head><b>${esc(m.name)}</b>${m.read_only?pill('只读'):pill('可写','orange')}${dlDir?pill('云端下载目录','blue'):''}</div><div class=meta>${st?`${num(st.files)} 个文件 · ${size(st.size)} · ${num(st.queued)} 待上传`:'还没有文件'}</div></div>${st?`<div class=cov>${bar(st)}<span>${pct(st.google,st.files)}%</span></div>`:''}</div>`}).join('')||empty('没有挂载相册');
+ return (d.mounts||[]).map(m=>{const st=d.library&&d.library.mounts&&d.library.mounts[m.name];const dlDir=!!m.is_download;return `<div class=row><div class=grow><div class=mount-head><b>${esc(m.name)}</b>${m.read_only?pill('只读'):pill('可写','orange')}${dlDir?pill('云端下载目录','blue'):''}</div><div class=meta>${st?`${num(st.files)} 个文件 · ${size(st.size)} · ${num((st.queued||0)+(st.failed||0))} 待上传`:'还没有文件'}</div></div>${st?`<div class=cov>${bar(st)}<span>${pct(st.google,st.files)}%</span></div>`:''}</div>`}).join('')||empty('没有挂载相册');
 }
 async function refreshOverviewStats(configured){
  const now=Date.now();
@@ -1135,7 +1136,7 @@ const dateOf=t=>{if(!t)return '—';let v=t;if(typeof v==='number'||/^\d+$/.test
 const opts=(pairs,cur)=>pairs.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(l)}</option>`).join('');
 function runColor(s){return s==='running'?'blue':s==='completed'?'green':s==='failed'?'red':['paused','stopped','stopping','interrupted','completed_with_errors'].includes(s)?'orange':''}
 const runPill=(s,m)=>pill((m||RUN)[s]||s,runColor(s));
-function speed(st,startedAt){st=st||{};const p=[];if(st.speed_bps)p.push(size(st.speed_bps)+'/s');else if(st.items_per_min)p.push(Math.round(st.items_per_min)+' 项/分');if(startedAt)p.push('已用 '+dur(startedAt));return p.join(' · ')}
+function speed(st,startedAt){st=st||{};const paused=st.state==='paused',p=[];if(!paused){if(st.speed_bps)p.push(size(st.speed_bps)+'/s');else if(st.items_per_min)p.push(Math.round(st.items_per_min)+' 项/分');}if(st.elapsed_sec!=null&&st.elapsed_sec>=0)p.push('已用 '+durSec(st.elapsed_sec));else if(startedAt)p.push('已用 '+dur(startedAt));return p.join(' · ')}
 function upTarget(){const i=upInfo||{},m=i.album_mode||'root';if(m==='root')return 'Google 相册根目录';if(m==='all')return i.album?`相册「${esc(i.album)}」`:'根目录（没填相册名）';return '按 NAS 相册分组'}
 function taskBtns(kind,state,no,block,failed,emptyMsg,simLabel,realLabel,readyOk=true,readyReason='',preSync=false){
  const active=ACTIVE.includes(state),gated=!readyOk&&!active,startDis=!!(active||no||block||gated),why=esc(gated?(readyReason||'等待对账就绪'):(block||emptyMsg));
@@ -1156,7 +1157,8 @@ function ovTaskSpec(title,kind,st,map,idleLine,no,block,failed,emptyMsg,simLabel
  const extra=[etaStr];
  if(autoIn!=null&&autoIn>0&&!active&&readyOk)extra.push(`将在 ${autoIn} 秒后自动开始（也可点立即开始）`);
  if(st.paused_by_window)extra.push('时段外自动暂停');
- if(!active&&run.finished_at&&run.stop_reason)extra.push(esc(run.stop_reason));
+ const stopReasonText=r=>{const s=String(r||'');return (s==='容器正在关闭'||s==='容器重启或异常停止，任务已安全中断')?'上次因容器重启中止':s};
+ if(!active&&run.finished_at&&run.stop_reason){const sr=stopReasonText(run.stop_reason);if(sr!=='上次因容器重启中止')extra.push(esc(sr));}
  const btns=taskBtns(kind,state,no,block,failed,emptyMsg,simLabel,realLabel,readyOk,readyReason,preSync);
  const hasProg=!!(active&&total),barPct=hasProg?taskPct(run,proc,total):0;
  const countsHtml=hasProg?`${num(proc)} / ${num(total)} · 成功 ${num(run.succeeded)} · ${skipLabel} ${num(run.skipped)} · 失败 ${num(run.failed)}`:'';
@@ -1191,7 +1193,7 @@ function upRunSpec(st){
  if(st.paused_by_window)hints.push('已到上传时段外，任务暂停；回到时段内会自动继续。');
  if(st.backoff_seconds)hints.push(num(st.backoff_seconds)+' 秒后重试。');
  if(block&&!active&&readyOk)hints.push(esc(block));
- if(run.stop_reason&&!active)hints.push('结束原因：'+esc(run.stop_reason));
+ if(run.stop_reason&&!active){const sr=(run.stop_reason==='容器正在关闭'||run.stop_reason==='容器重启或异常停止，任务已安全中断')?'上次因容器重启中止':run.stop_reason;if(sr!=='上次因容器重启中止')hints.push('结束原因：'+esc(sr));}
  const hintsHtml=hints.map(h=>`<div class='hint warn'>${h}</div>`).join('');
  const sig=[label,state,preSync?1:0,syncing?1:0,!q.units?1:0,block||'',readyOk?1:0,readyReason||'',hasProg?1:0,inf.length,hintsHtml].join('|');
  return {kind:'up',isCard:true,sig,headHtml:`<div class=big>${label}</div>`,subText,btnsHtml:acts,hasProg,barPct,countsHtml,spText,inflight:inf,hintsHtml};
@@ -1231,7 +1233,7 @@ async function viewUpload(main,sig){
  <div id=up-settings-card class=card><div class=form><h2>上传设置<span class='note lock-note'></span></h2>
  ${field('相册',synoCfg?'直接放根目录 / 全部放进一个相册 / 按 NAS 相册分组':'直接放根目录 / 全部放进一个相册 / 按 NAS 相册分组（按 NAS 相册需配置群晖 Photos）',`<select data-set=album_mode>${opts([['root','直接放根目录'],['all','全部放进一个相册'],['albums','按 NAS 相册分组']],i.album_mode)}</select>`)}
  <div id=up-album-row class='item ${i.album_mode==='all'?'':'hidden'}'><div class=lab><div class=t>相册名</div><div class=d>留空则放根目录；相册不存在会自动新建，已存在则直接加入</div></div><div class=ctl-wrap><input type=text data-set=album value="${esc(i.album)}" placeholder="例如 家庭照片"></div></div>
- ${field('并发线程','同时上传几个文件。网络不稳时调低。',upThreadsCtl(threads,maxThreads))}
+ ${field('并发线程','同时上传几个文件。Google 相册提交有并发锁，过高易触发 409 冲突重试，推荐 4–8。',upThreadsCtl(threads,maxThreads))}
  ${field('包含视频','照片之外的视频也一起上传',sw('include_video',i.include_video))}
  ${field('Live Photo','静态图和短视频配对上传，Google 里仍是一张动态照片',sw('live_photos',i.live_photos))}
  ${field('自动上传','索引完成后自动开始上传',sw('auto_upload',i.auto_upload))}
@@ -1347,7 +1349,7 @@ function dlRunSpec(st){
  if(st.paused_by_window)hints.push('已到下载时段外，任务暂停；回到时段内会自动继续。');
  if(state==='paused'&&st.stop_reason)hints.push('暂停原因：'+esc(st.stop_reason));
  if(block&&!active&&readyOk)hints.push(esc(block));
- if(run.stop_reason&&!active)hints.push('结束原因：'+esc(run.stop_reason));
+ if(run.stop_reason&&!active){const sr=(run.stop_reason==='容器正在关闭'||run.stop_reason==='容器重启或异常停止，任务已安全中断')?'上次因容器重启中止':run.stop_reason;if(sr!=='上次因容器重启中止')hints.push('结束原因：'+esc(sr));}
  const hintsHtml=hints.map(h=>`<div class='hint warn'>${h}</div>`).join('');
  const autoDlIn=(dlInfo&&dlInfo.auto_download_in)||0;
  const sig=[label,state,preSync?1:0,!todo?1:0,block||'',readyOk?1:0,readyReason||'',autoDlIn,hasProg?1:0,inf.length,diskLine,hintsHtml].join('|');

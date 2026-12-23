@@ -115,6 +115,11 @@ CREATE TABLE IF NOT EXISTS download_items (
 CREATE INDEX IF NOT EXISTS idx_download_items_run ON download_items(run_id, status);
 CREATE TABLE IF NOT EXISTS download_ledger (sha1 TEXT PRIMARY KEY, media_key TEXT, filename TEXT, rel TEXT, size INTEGER, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_download_ledger_media_key ON download_ledger(media_key);
+CREATE TABLE IF NOT EXISTS download_partials (
+  media_key TEXT PRIMARY KEY, target_rel TEXT NOT NULL DEFAULT '',
+  expected_size INTEGER NOT NULL DEFAULT 0, downloaded_bytes INTEGER NOT NULL DEFAULT 0,
+  etag TEXT NOT NULL DEFAULT '', last_modified TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS secrets (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, client TEXT, created_at TEXT NOT NULL, expires_at TEXT NOT NULL);

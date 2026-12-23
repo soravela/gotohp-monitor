@@ -33,7 +33,7 @@ Concurrent local scan, Google cloud index fetch, and queue diff calculation with
 
 ## Key Features
 
-- **Original-Quality Upload & Live Photo Pairing**: Uploads originals via `gotohp`, automatically pairs matching `HEIC/JPG + MOV/MP4` Live Photos in the same folder, and supports Root / Single Album / NAS Album grouping modes.
+- **Original-Quality Upload & Live Photo Pairing**: Uploads originals via `gotohp`, automatically pairs matching `HEIC/JPG + MOV/MP4` Live Photos in the same folder (and uploads unmatched members as single files instead of skipping them), and supports Root / Single Album / NAS Album grouping modes.
 - **Dynamic Upload Queue**: While an upload task is running or paused, newly added NAS photos discovered by incremental Synology indexing are automatically deduplicated by `asset_id` and appended to the active queue without interrupting ongoing batches.
 - **16-Thread Concurrency & Mutual Exclusion**: Both upload and download default to **16 threads** (configurable `1–16` in the UI), with concurrent `gpmc` download URL prefetching and an integrated loopback rate-limiter. Upload and download are strictly mutually exclusive, with overnight time windows and live-adjustable bandwidth caps (`MB/s`).
 - **SHA1 + Filename/Size Fallback Reconciliation & `FromGoogle` Matching**: Matches exact SHA1 and `media_key` first, then reconciles identical `filename + byte size` items across local and cloud catalogs. For the `FromGoogle` download mount, it also matches Google-reencoded items via `_gp_<sha1-or-mediaKey-digest prefix>` suffix and `YYYY/MM` filename, backfills both local and remote SHA1 into `download_ledger`, and falls back to marking remaining files under the download mount as already on Google — keeping downloaded items accurately at 100% "Backed up" even after a database reset.
@@ -44,7 +44,7 @@ Concurrent local scan, Google cloud index fetch, and queue diff calculation with
   - All source photo volumes are mounted `:ro` and delete flags are blocked in code;
   - Downloads stage to hidden temp files in a dedicated `:rw` target, validate SHA1, and atomically hard-link into place with `_gp_<sha1-or-mediaKey-digest prefix>` suffixes — existing files are never overwritten;
   - Pre-write disk space guard (default **20 GB** minimum free) auto-pauses downloads before filling a volume, paired with Linux `POSIX_FADV_DONTNEED` page-cache eviction;
-  - SQLite WAL runs with `synchronous=FULL`; graceful `SIGTERM` drains active transfers and executes `wal_checkpoint(TRUNCATE)`. Even after sudden `SIGKILL` or power loss, startup recovery reconciles interrupted runs, resets transient item states, and sweeps orphaned `.gotohp-tmp-*` / decrypted temp files safely;
+  - SQLite WAL runs with `synchronous=FULL`; graceful `SIGTERM` drains active transfers and executes `wal_checkpoint(TRUNCATE)`. Even after sudden `SIGKILL` or power loss, startup recovery reconciles interrupted runs and resets transient item states; **downloads support byte-level HTTP Range resume** (valid `.gotohp-tmp-*` partials and `download_partials` progress survive interruption/restart/expired URLs and resume from the downloaded offset, then verify transfer integrity and record SHA1); **uploads support chunked byte-level resume** (the bundled patched `gotohp-cli` uploads in 8 MiB `Content-Range` chunks and persists confirmed offsets plus the finalize token under `work/gotohp-home/.cache/gotohp/upload-sessions`; after drops, pauses, or container restarts it queries Google for committed bytes and resumes from that offset, and reuses the cached finalize token when only the commit fails or hits a 409 conflict; completed files are never re-uploaded; failed/interrupted items retry automatically, with adaptive concurrency step-down, jittered backoff, and cloud verification after Google 409 commit conflicts); startup also sweeps orphaned temp files and decrypted credentials safely;
   - Built-in **Factory Reset Container** automatically cancels any running index scans before wiping database state, logs, settings, and credentials cleanly without touching a single photo file on disk.
 - **Responsive Apple-Style Email Alerts**: Covers 9 scenarios (SMTP test, upload/download completed, completed with failure summary, stopped, Google auth expired, and low disk space pause) with light/dark mode styling, mobile 2×2 stat cards, quiet hours, and proxy support.
 
@@ -110,10 +110,13 @@ Open `http://<NAS_IP>:8300`, set your console password on first launch, configur
 
 ### Option 3: Build from Source / One-Click Init Script
 
-> Source builds require a `gotohp-cli` binary supporting `--events-jsonl` placed at `vendor/gotohp-cli`. You can download and verify it from the release asset:
+> Source builds require a `gotohp-cli` binary supporting both `--events-jsonl` and chunked upload resume placed at `vendor/gotohp-cli`. The patch is kept at `vendor/gotohp-cli-v0.11.1-upload-resume.patch`; apply it to upstream `xob0t/gotohp` `v0.11.1`, then build and verify (upstream `go.mod` requires Go `1.27.4`, or `GOTOOLCHAIN=auto`):
 
 ```bash
-curl -fsSL https://github.com/soravela/gotohp-monitor/releases/download/v0.9.0/gotohp-cli -o vendor/gotohp-cli
+git clone --branch v0.11.1 https://github.com/xob0t/gotohp.git /tmp/gotohp-src
+cd /tmp/gotohp-src && git apply /path/to/gotohp-monitor/vendor/gotohp-cli-v0.11.1-upload-resume.patch
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1 go build -tags cli -trimpath -buildvcs=false -ldflags="-s -w" -o /path/to/gotohp-monitor/vendor/gotohp-cli .
+cd /path/to/gotohp-monitor
 chmod +x vendor/gotohp-cli
 sha256sum -c vendor/gotohp-cli.sha256   # on macOS: shasum -a 256 -c vendor/gotohp-cli.sha256
 

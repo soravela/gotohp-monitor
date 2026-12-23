@@ -149,8 +149,117 @@ func (l *RateLimiter) WaitN(ctx context.Context, n int) error {
 	return nil
 }
 
+// speedMeter tracks real-time transfer throughput over a fixed sliding window
+// using zero-allocation 250ms buckets so speed responds within ~1s, excludes
+// skipped items, and resets to 0 immediately on pause.
+type speedMeter struct {
+	mu      sync.Mutex
+	window  time.Duration
+	bucket  time.Duration
+	buckets []speedBucket
+	firstAt time.Time
+	lastAt  time.Time
+}
+
+type speedBucket struct {
+	slot  int64
+	bytes int64
+}
+
+func newSpeedMeter(window time.Duration) *speedMeter {
+	if window < time.Second {
+		window = 10 * time.Second
+	}
+	b := 250 * time.Millisecond
+	n := int(window / b)
+	if n < 4 {
+		n = 4
+	}
+	return &speedMeter{
+		window:  window,
+		bucket:  b,
+		buckets: make([]speedBucket, n),
+	}
+}
+
+func (m *speedMeter) Add(n int64) {
+	if m == nil || n <= 0 {
+		return
+	}
+	now := time.Now()
+	slot := now.UnixNano() / int64(m.bucket)
+	idx := int(slot % int64(len(m.buckets)))
+	if idx < 0 {
+		idx += len(m.buckets)
+	}
+	m.mu.Lock()
+	if m.firstAt.IsZero() || (!m.lastAt.IsZero() && now.Sub(m.lastAt) >= m.window) {
+		m.firstAt = now
+		for i := range m.buckets {
+			m.buckets[i] = speedBucket{}
+		}
+	}
+	m.lastAt = now
+	if m.buckets[idx].slot != slot {
+		m.buckets[idx] = speedBucket{slot: slot, bytes: n}
+	} else {
+		m.buckets[idx].bytes += n
+	}
+	m.mu.Unlock()
+}
+
+func (m *speedMeter) Reset() {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	for i := range m.buckets {
+		m.buckets[i] = speedBucket{}
+	}
+	m.firstAt = time.Time{}
+	m.lastAt = time.Time{}
+	m.mu.Unlock()
+}
+
+func (m *speedMeter) Rate() float64 {
+	if m == nil {
+		return 0
+	}
+	now := time.Now()
+	curSlot := now.UnixNano() / int64(m.bucket)
+	minSlot := curSlot - int64(len(m.buckets)) + 1
+	m.mu.Lock()
+	if m.firstAt.IsZero() {
+		m.mu.Unlock()
+		return 0
+	}
+	var sum int64
+	for _, b := range m.buckets {
+		if b.slot >= minSlot && b.slot <= curSlot && b.bytes > 0 {
+			sum += b.bytes
+		}
+	}
+	first := m.firstAt
+	win := m.window
+	m.mu.Unlock()
+	if sum <= 0 {
+		return 0
+	}
+	span := now.Sub(first)
+	if span < time.Second {
+		span = time.Second
+	} else if span > win {
+		span = win
+	}
+	return float64(sum) / span.Seconds()
+}
+
 // throttledCopy streams src to dst while charging each chunk against lim.
 func throttledCopy(ctx context.Context, dst io.Writer, src io.Reader, lim *RateLimiter) (int64, error) {
+	return throttledCopyWithMeter(ctx, dst, src, lim, nil)
+}
+
+func throttledCopyWithMeter(ctx context.Context, dst io.Writer, src io.Reader, lim *RateLimiter, meter *speedMeter) (int64, error) {
 	buf := make([]byte, copyChunkBytes)
 	var total int64
 	for {
@@ -162,6 +271,9 @@ func throttledCopy(ctx context.Context, dst io.Writer, src io.Reader, lim *RateL
 			nw, werr := dst.Write(buf[:nr])
 			if nw > 0 {
 				total += int64(nw)
+				if meter != nil {
+					meter.Add(int64(nw))
+				}
 			}
 			if werr != nil {
 				return total, werr
