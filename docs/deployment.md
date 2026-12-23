@@ -1,11 +1,11 @@
-# 部署（v0.9）
+# 部署（v0.9.1）
 
 目录：`/path/to/gotohp-monitor/`（`compose.yaml`、`data/`、`work/`）。
 
-1. 拉取已发布镜像（推荐）：`docker pull ghcr.io/soravela/gotohp-monitor:0.9`。
-   若需本机构建，先从 Release 下载 `vendor/gotohp-cli` 并校验，再执行
-   `docker buildx build --platform linux/amd64 -t gotohp-monitor:0.9 -f backend-go/Dockerfile --load .`，
-   同时把 `deploy/compose.yaml` 的 `image:` 改为 `gotohp-monitor:0.9`。
+1. 拉取已发布镜像（推荐）：`docker pull ghcr.io/soravela/gotohp-monitor:0.9.1`。
+   若需本机构建，请对上游 `xob0t/gotohp` `v0.11.1` 应用 `vendor/gotohp-cli-v0.11.1-upload-resume.patch` 编译 `vendor/gotohp-cli`（需 Go `1.27.4` 或 `GOTOOLCHAIN=auto`）并用 `vendor/gotohp-cli.sha256` 校验，再执行
+   `docker buildx build --platform linux/amd64 -t gotohp-monitor:0.9.1 -f backend-go/Dockerfile --load .`，
+   同时把 `deploy/compose.yaml` 的 `image:` 改为 `gotohp-monitor:0.9.1`。
 2. 复制 [`deploy/compose.yaml`](../deploy/compose.yaml)，`cd` 到该目录后执行 `docker compose up -d`。
 3. 打开 `http://<NAS_IP>:8300`，首次访问设置访问密码；在「设置 › 群晖 Photos」填地址 / 账号 / 密码并点「登录」，随后在「设置 › 本地图库」点「立即同步群晖索引」。
 

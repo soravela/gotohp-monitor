@@ -5,7 +5,7 @@ services:
     build:
       context: .
       dockerfile: backend-go/Dockerfile
-    image: gotohp-monitor:0.9
+    image: gotohp-monitor:0.9.1
     init: true
     environment:
       TZ: Asia/Shanghai

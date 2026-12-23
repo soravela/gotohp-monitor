@@ -50,6 +50,9 @@
     '已完成': 'Completed',
     '完成，有失败项': 'Completed with errors',
     '已中断': 'Interrupted',
+    '空文件（0 B），已自动跳过': 'Empty file (0 B), auto-skipped',
+    '疑似文件损坏（Google 拒收），已自动跳过': 'Likely corrupted (rejected by Google), auto-skipped',
+    'Google 拒收（文件可能已损坏或格式不支持），已自动跳过': 'Rejected by Google (file may be corrupted or unsupported), auto-skipped',
 
     // Auth modal
     '第一次使用，先设置一个访问密码': 'First-time setup: create an access password',
@@ -136,7 +139,7 @@
     '查看统计说明': 'View statistics guide',
     '不上传 / 失败': 'Excluded / Failed',
     '全部未删除物理文件，Live Photo 的静态图与短视频各计 1 个': 'All non-deleted physical files; each Live Photo counts as 2 files (still + video)',
-    '已上传成功或云端对账命中的文件数，左侧圆环为其占比': 'Files already uploaded or matched in Google Photos; shown as the ring percentage',
+    '已上传成功或云端对账命中的文件数，左侧圆环为其占有效文件（扣除本地重复、已跳过与已忽略）的百分比': 'Files already uploaded or matched in Google Photos; the ring shows coverage of valid files (excluding local duplicates, skipped, and ignored)',
     '主数字为尚未上传成功的总文件数（含失败待重试），副文案项数为实际任务单元数（同样包含失败待重试项，Live Photo 合并为 1 组）': 'Main figure is total files not yet uploaded (including failed retries); sub-label shows actual task units (also including failed retries, with Live Photo pairs merged as one unit)',
     '主数字为全库已配对动态照片组数，待传含双方均未传及仅短视频待补传': 'Main figure is total Live Photo pairs; pending includes full pairs and video-only completions',
     'SHA1 相同的本地副本只上传主副本，其余自动跳过': 'Files sharing an identical SHA1 upload only once; duplicates are skipped automatically',
@@ -641,6 +644,8 @@
     if ((m = s.match(/^(.+)\s+项$/))) return m[1] + ' items';
     if ((m = s.match(/^(.+)\s+组待传$/))) return m[1] + ' pairs queued';
     if ((m = s.match(/^(.+)\s+组\s+Live Photo$/))) return m[1] + ' Live Pairs';
+    if ((m = s.match(/^(.+)\s+已跳过\s*·\s*(.+)\s+已忽略$/))) return m[1] + ' skipped · ' + m[2] + ' ignored';
+    if ((m = s.match(/^(.+)\s+已跳过$/))) return m[1] + ' skipped';
     if ((m = s.match(/^(.+)\s+已忽略$/))) return m[1] + ' ignored';
     if ((m = s.match(/^(.+)\s+已下载$/))) return m[1] + ' downloaded';
     if ((m = s.match(/^已下载\s+(.+)$/))) return 'Downloaded ' + m[1];

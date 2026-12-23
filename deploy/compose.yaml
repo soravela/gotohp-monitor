@@ -1,8 +1,8 @@
-# GotoHP Monitor v0.9 部署示例（适用于群晖 NAS 及标准 Linux Docker）
-# 若本地自行构建请将 image 改为 gotohp-monitor:0.9。
+# GotoHP Monitor v0.9.1 部署示例（适用于群晖 NAS 及标准 Linux Docker）
+# 若本地自行构建请将 image 改为 gotohp-monitor:0.9.1。
 services:
   gotohp-monitor:
-    image: ghcr.io/soravela/gotohp-monitor:0.9
+    image: ghcr.io/soravela/gotohp-monitor:0.9.1
     container_name: gotohp-monitor
     restart: unless-stopped
     init: true

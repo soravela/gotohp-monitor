@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GotoHP Monitor v0.9 一键初始化 / 部署 / 清库重置脚本
+# GotoHP Monitor v0.9.1 一键初始化 / 部署 / 清库重置脚本
 # 适用于群晖 NAS 及标准 Linux Docker 环境。
 #
 # 用法示例：
@@ -18,7 +18,7 @@ export PATH="/usr/local/bin:${PATH}"
 
 APP_DIR="${APP_DIR:-./gotohp-monitor}"
 PHOTOS_DIR="${PHOTOS_DIR:-/path/to/Photos}"
-IMAGE="${IMAGE:-ghcr.io/soravela/gotohp-monitor:0.9}"
+IMAGE="${IMAGE:-ghcr.io/soravela/gotohp-monitor:0.9.1}"
 PORT="${PORT:-8300}"
 PUID="${PUID:-1026}"
 PGID="${PGID:-100}"
@@ -32,12 +32,12 @@ YES=0
 
 usage() {
   cat <<'EOF'
-GotoHP Monitor v0.9 一键初始化脚本
+GotoHP Monitor v0.9.1 一键初始化脚本
 
 参数：
   --dir <path>             部署目录，默认 ./gotohp-monitor
   --photos <path>          相册根目录，默认 /path/to/Photos
-  --image <name:tag>       Docker 镜像名，默认 ghcr.io/soravela/gotohp-monitor:0.9
+  --image <name:tag>       Docker 镜像名，默认 ghcr.io/soravela/gotohp-monitor:0.9.1
   --port <port>            Web 端口，默认 8300
   --puid <uid>             运行用户 UID，默认 1026
   --pgid <gid>             运行用户组 GID，默认 100

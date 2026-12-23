@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-const Version = "0.9"
+const Version = "0.9.1"
 
 // Env mirrors app.config.Env. Derived paths are methods rather than duplicated fields.
 type Env struct {

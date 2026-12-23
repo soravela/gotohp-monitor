@@ -3,7 +3,12 @@ package transfer
 import (
 	"context"
 	"database/sql"
+	"image"
+	"image/color"
+	"image/png"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -460,5 +465,61 @@ func TestEffectiveElapsedNoDoubleCountAndWindowReset(t *testing.T) {
 	u.mu.Unlock()
 	if pt < 9*time.Second || pt > 11*time.Second {
 		t.Fatalf("Resume pausedTotal with overlap = %v, want ~10s", pt)
+	}
+}
+
+func TestDiagnoseRejectedUnitAndMarkSkippedReason(t *testing.T) {
+	dir := t.TempDir()
+	// 1) Empty file
+	emptyPath := filepath.Join(dir, "empty.png")
+	if err := os.WriteFile(emptyPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := diagnoseRejectedUnit(dir, []string{"empty.png"}); !strings.Contains(got, "空文件") {
+		t.Fatalf("empty file diagnosis = %q", got)
+	}
+	// 2) Corrupted PNG
+	badPath := filepath.Join(dir, "bad.png")
+	if err := os.WriteFile(badPath, []byte("\x89PNG\r\n\x1a\ncorrupted"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := diagnoseRejectedUnit(dir, []string{"bad.png"}); !strings.Contains(got, "疑似文件损坏") {
+		t.Fatalf("corrupt PNG diagnosis = %q", got)
+	}
+	// 3) Valid PNG -> generic Google rejection message
+	goodPath := filepath.Join(dir, "good.png")
+	f, err := os.Create(goodPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.RGBA{255, 0, 0, 255})
+	if err := png.Encode(f, img); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	if got := diagnoseRejectedUnit(dir, []string{"good.png"}); !strings.Contains(got, "Google 拒收（文件可能已损坏或格式不支持）") {
+		t.Fatalf("valid PNG rejection diagnosis = %q", got)
+	}
+
+	// 4) markUnit skipped persists reason='rejected'
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "skip.db")+"?mode=rwc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	_, _ = db.Exec(`CREATE TABLE assets (id INTEGER PRIMARY KEY, status TEXT, reason TEXT, media_key TEXT, last_error TEXT, attempts INTEGER DEFAULT 0, uploaded_at TEXT, updated_at TEXT)`)
+	_, _ = db.Exec(`CREATE TABLE run_items (run_id INTEGER, paths TEXT, status TEXT, attempts INTEGER DEFAULT 0, media_key TEXT, error TEXT, error_class TEXT, updated_at TEXT)`)
+	_, _ = db.Exec(`INSERT INTO assets (id, status, reason) VALUES (1, 'pending', 'new')`)
+	_, _ = db.Exec(`INSERT INTO run_items (run_id, paths, status) VALUES (3, '["bad.png"]', 'queued')`)
+	u := NewUploader(config.Env{LibraryRoot: dir}, db, db, hub.New(), make([]byte, 32))
+	u.markUnit(3, pipeline.Unit{Rels: []string{"bad.png"}, AssetIDs: []int64{1}, PendingIDs: []int64{1}}, "skipped", "", "疑似文件损坏（Google 拒收），已自动跳过", "rejected")
+	var st, reason, lastErr string
+	if err := db.QueryRow(`SELECT status, reason, last_error FROM assets WHERE id=1`).Scan(&st, &reason, &lastErr); err != nil {
+		t.Fatal(err)
+	}
+	if st != "skipped" || reason != "rejected" || !strings.Contains(lastErr, "疑似文件损坏") {
+		t.Fatalf("skipped asset = (%q, %q, %q), want (skipped, rejected, 疑似文件损坏...)", st, reason, lastErr)
 	}
 }

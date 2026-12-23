@@ -5,7 +5,7 @@ BASE=${BASE:-http://127.0.0.1:8300}
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 echo "== health =="
-curl -fsS "$BASE/api/health" | grep -q '"version":"0.9"' || fail "health version"
+curl -fsS "$BASE/api/health" | grep -q '"version":"0.9.1"' || fail "health version"
 
 echo "== settings defaults (R3) =="
 S=$(curl -fsS "$BASE/api/settings")

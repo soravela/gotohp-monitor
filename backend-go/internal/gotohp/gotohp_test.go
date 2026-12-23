@@ -149,6 +149,22 @@ func TestErrorClassConflict409AndRetryable(t *testing.T) {
 	}
 }
 
+func TestErrorClassRejectedAndNotRetryable(t *testing.T) {
+	msg := "error committing file: commit failed after 1 attempt(s): failed to parse accepted response: upload rejected by API: media key is empty or missing"
+	if got := ErrorClass(msg); got != "rejected" {
+		t.Fatalf("ErrorClass(rejected) = %q, want rejected", got)
+	}
+	if got := ErrorClass("Live Photo media key not received"); got != "rejected" {
+		t.Fatalf("ErrorClass(Live Photo media key not received) = %q, want rejected", got)
+	}
+	if got := ErrorClass("/lib/corrupt_file.jpg: connection refused"); got != "network" {
+		t.Fatalf("ErrorClass(network on corrupt filename) = %q, want network", got)
+	}
+	if IsRetryable("rejected") {
+		t.Fatal("rejected error class must not be retryable")
+	}
+}
+
 func TestEventWorkerIDAndNormalizeProgressStatus(t *testing.T) {
 	if wid, ok := EventWorkerID(map[string]any{"WorkerID": float64(5)}); !ok || wid != 5 {
 		t.Fatalf("EventWorkerID = (%d, %v), want (5, true)", wid, ok)

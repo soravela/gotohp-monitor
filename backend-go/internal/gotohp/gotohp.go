@@ -371,6 +371,21 @@ func ErrorClass(text string) string {
 	if strings.Contains(lowered, "no such file") || strings.Contains(lowered, "not found") {
 		return "missing"
 	}
+	for _, tok := range []string{
+		"media key is empty or missing",
+		"media key not received",
+		"upload rejected by api",
+		"unsupported media",
+		"unsupported format",
+		"invalid image",
+		"corrupt image",
+		"corrupt file",
+		"corrupted",
+	} {
+		if strings.Contains(lowered, tok) {
+			return "rejected"
+		}
+	}
 	return "other"
 }
 

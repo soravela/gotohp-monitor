@@ -4,6 +4,7 @@
 package transfer
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -11,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/jpeg"
+	"image/png"
 	"math/rand"
 	"net/http"
 	"os"
@@ -729,11 +732,14 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 			pendingBatch := make([]pipeline.Unit, 0, len(batch))
 			for _, unit := range batch {
 				foundAny := false
+				nonEmpty := false
 				for _, rel := range unit.Rels {
 					full := filepath.Join(u.env.LibraryRoot, filepath.FromSlash(rel))
-					if _, err := os.Stat(full); err == nil {
+					if info, err := os.Stat(full); err == nil {
 						foundAny = true
-						break
+						if info.Size() > 0 {
+							nonEmpty = true
+						}
 					}
 				}
 				if !foundAny {
@@ -741,6 +747,29 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 					u.mu.Lock()
 					u.processed++
 					u.failed++
+					done, suc, skp, fai, bd := u.processed, u.succeeded, u.skipped, u.failed, u.bytesDone
+					total, bytesTotal := u.total, u.bytesTotal
+					elapsed := time.Since(u.startedAt).Seconds()
+					u.mu.Unlock()
+					u.maybeSyncRunProgress(runID, done, suc, skp, fai, bd, total)
+					rate, eta := speedAndETA(elapsed, bd, bytesTotal, done, total)
+					u.hub.SetProgress(hub.Progress{
+						Kind: "upload", Phase: "uploading", Running: true, Done: done, Total: total,
+						BytesDone: bd, BytesTotal: bytesTotal, Rate: rate, SpeedBPS: rate, ETASec: eta,
+						StartedAt: startedStr, Cancelable: true,
+					})
+					continue
+				}
+				if !nonEmpty {
+					const emptyMsg = "空文件（0 B），已自动跳过"
+					if u.log != nil {
+						u.log.WithKey(context.Background(), logs.Warn, "upload",
+							fmt.Sprintf("检测到空文件，已自动归类到「已跳过」：%s", strings.Join(unit.Rels, ", ")), "", runID)
+					}
+					u.markUnit(runID, unit, "skipped", "", emptyMsg, "rejected")
+					u.mu.Lock()
+					u.processed++
+					u.skipped++
 					done, suc, skp, fai, bd := u.processed, u.succeeded, u.skipped, u.failed, u.bytesDone
 					total, bytesTotal := u.total, u.bytesTotal
 					elapsed := time.Since(u.startedAt).Seconds()
@@ -763,6 +792,7 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 			}
 			authErr := false
 			hadConflict := false
+			rejectedOnce := map[int64]bool{}
 			for attempt := 0; attempt <= maxRetries && len(pendingBatch) > 0; attempt++ {
 				if attempt > 0 {
 					backoff := retryUploadWait(attempt, hadConflict)
@@ -920,6 +950,26 @@ func (u *Uploader) run(ctx context.Context, runID int64, opts StartOptions) {
 						if status == "failed" && errCls == "conflict" && !conflictSeen[keyID] {
 							conflictSeen[keyID] = true
 							conflictUnits = append(conflictUnits, matched)
+						}
+						if status == "failed" && errCls == "rejected" {
+							if !rejectedOnce[keyID] && attempt < maxRetries && ctx.Err() == nil {
+								rejectedOnce[keyID] = true
+								if u.log != nil {
+									u.log.WithKey(context.Background(), logs.Warn, "upload",
+										fmt.Sprintf("Google 拒收，重试 1 次确认是否为文件损坏：%s（%s）", strings.Join(matched.Rels, ", "), truncateErr(errMsg)), "", runID)
+								}
+								if !retrySeen[keyID] {
+									retrySeen[keyID] = true
+									retryUnits = append(retryUnits, matched)
+								}
+								return
+							}
+							status = "skipped"
+							errMsg = diagnoseRejectedUnit(u.env.LibraryRoot, matched.Rels)
+							if u.log != nil {
+								u.log.WithKey(context.Background(), logs.Warn, "upload",
+									fmt.Sprintf("文件被 Google 拒收，已自动归类到「已跳过」：%s — %s", strings.Join(matched.Rels, ", "), errMsg), "", runID)
+							}
 						}
 						if status == "failed" && errCls != "auth" && attempt < maxRetries && ctx.Err() == nil {
 							if u.log != nil {
@@ -1199,8 +1249,8 @@ func (u *Uploader) markUnit(runID int64, unit pipeline.Unit, status, mediaKey, e
 				status, mediaKey, stamp, stamp, id)
 		case "skipped":
 			_, _ = u.writer.Exec(
-				"UPDATE assets SET status='skipped', last_error=?, updated_at=? WHERE id=?",
-				truncateErr(errMsg), stamp, id)
+				"UPDATE assets SET status='skipped', reason=COALESCE(NULLIF(?,''), reason), last_error=?, updated_at=? WHERE id=?",
+				errCls, truncateErr(errMsg), stamp, id)
 		default:
 			_, _ = u.writer.Exec(
 				"UPDATE assets SET status='failed', last_error=?, attempts=attempts+1, updated_at=? WHERE id=?",
@@ -2629,6 +2679,44 @@ func truncateErr(s string) string {
 		return s
 	}
 	return s[:500]
+}
+
+// diagnoseRejectedUnit performs a lightweight local check on files rejected by
+// Google Photos so the UI shows an actionable reason without touching the file.
+func diagnoseRejectedUnit(libraryRoot string, rels []string) string {
+	const maxCheckBytes = 32 << 20
+	for _, rel := range rels {
+		full := filepath.Join(libraryRoot, filepath.FromSlash(rel))
+		info, err := os.Stat(full)
+		if err != nil {
+			continue
+		}
+		if info.Size() == 0 {
+			return "空文件（0 B），已自动跳过"
+		}
+		if info.Size() > maxCheckBytes {
+			continue
+		}
+		ext := strings.ToLower(filepath.Ext(full))
+		if ext != ".png" && ext != ".jpg" && ext != ".jpeg" {
+			continue
+		}
+		raw, err := os.ReadFile(full)
+		if err != nil {
+			continue
+		}
+		switch ext {
+		case ".png":
+			if _, err := png.Decode(bytes.NewReader(raw)); err != nil {
+				return "疑似文件损坏（Google 拒收），已自动跳过"
+			}
+		case ".jpg", ".jpeg":
+			if _, err := jpeg.Decode(bytes.NewReader(raw)); err != nil {
+				return "疑似文件损坏（Google 拒收），已自动跳过"
+			}
+		}
+	}
+	return "Google 拒收（文件可能已损坏或格式不支持），已自动跳过"
 }
 
 func (d *Downloader) alreadyDownloaded(ctx context.Context, it remoteItem) bool {

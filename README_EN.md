@@ -1,6 +1,6 @@
 <div align="center">
 
-# GotoHP Monitor v0.9
+# GotoHP Monitor v0.9.1
 
 [简体中文](README.md) | **English**
 
@@ -44,7 +44,7 @@ Concurrent local scan, Google cloud index fetch, and queue diff calculation with
   - All source photo volumes are mounted `:ro` and delete flags are blocked in code;
   - Downloads stage to hidden temp files in a dedicated `:rw` target, validate SHA1, and atomically hard-link into place with `_gp_<sha1-or-mediaKey-digest prefix>` suffixes — existing files are never overwritten;
   - Pre-write disk space guard (default **20 GB** minimum free) auto-pauses downloads before filling a volume, paired with Linux `POSIX_FADV_DONTNEED` page-cache eviction;
-  - SQLite WAL runs with `synchronous=FULL`; graceful `SIGTERM` drains active transfers and executes `wal_checkpoint(TRUNCATE)`. Even after sudden `SIGKILL` or power loss, startup recovery reconciles interrupted runs and resets transient item states; **downloads support byte-level HTTP Range resume** (valid `.gotohp-tmp-*` partials and `download_partials` progress survive interruption/restart/expired URLs and resume from the downloaded offset, then verify transfer integrity and record SHA1); **uploads support chunked byte-level resume** (the bundled patched `gotohp-cli` uploads in 8 MiB `Content-Range` chunks and persists confirmed offsets plus the finalize token under `work/gotohp-home/.cache/gotohp/upload-sessions`; after drops, pauses, or container restarts it queries Google for committed bytes and resumes from that offset, and reuses the cached finalize token when only the commit fails or hits a 409 conflict; completed files are never re-uploaded; failed/interrupted items retry automatically, with adaptive concurrency step-down, jittered backoff, and cloud verification after Google 409 commit conflicts); startup also sweeps orphaned temp files and decrypted credentials safely;
+  - Crash-safe SQLite storage with automatic recovery on restart; **both uploads and downloads support resume**, picking up where they left off after drops, pauses, or restarts; temporary conflicts retry automatically and orphan temp files are cleaned on startup;
   - Built-in **Factory Reset Container** automatically cancels any running index scans before wiping database state, logs, settings, and credentials cleanly without touching a single photo file on disk.
 - **Responsive Apple-Style Email Alerts**: Covers 9 scenarios (SMTP test, upload/download completed, completed with failure summary, stopped, Google auth expired, and low disk space pause) with light/dark mode styling, mobile 2×2 stat cards, quiet hours, and proxy support.
 
@@ -67,7 +67,7 @@ Create `gotohp-monitor/compose.yaml` (see also [deploy/compose.yaml](deploy/comp
 ```yaml
 services:
   gotohp-monitor:
-    image: ghcr.io/soravela/gotohp-monitor:0.9
+    image: ghcr.io/soravela/gotohp-monitor:0.9.1
     container_name: gotohp-monitor
     restart: unless-stopped
     init: true
@@ -121,11 +121,11 @@ chmod +x vendor/gotohp-cli
 sha256sum -c vendor/gotohp-cli.sha256   # on macOS: shasum -a 256 -c vendor/gotohp-cli.sha256
 
 # 1. Build amd64 image (GOAMD64=v2 supports older Intel Synology CPUs)
-docker buildx build --platform linux/amd64 -t gotohp-monitor:0.9 -f backend-go/Dockerfile --load .
+docker buildx build --platform linux/amd64 -t gotohp-monitor:0.9.1 -f backend-go/Dockerfile --load .
 
 # 2. Optional: initialize directories, compose.yaml and start in one command (omit --image to pull prebuilt GHCR image)
 chmod +x scripts/init.sh
-./scripts/init.sh --dir ./gotohp-monitor --photos /path/to/Photos --image gotohp-monitor:0.9 --puid 1026 --pgid 100
+./scripts/init.sh --dir ./gotohp-monitor --photos /path/to/Photos --image gotohp-monitor:0.9.1 --puid 1026 --pgid 100
 ```
 
 `scripts/init.sh` also supports `--reset` (plus `--wipe-auth` to clear saved Google/web credentials).
@@ -176,15 +176,17 @@ All core transfer and reconciliation features run directly against your Docker `
 ### 2. Daily Usage Guide
 
 #### 1. Uploading to Google Photos (Upload Tab)
-- **Folder Scope**: Select which mounted NAS folders to upload. `FromGoogle` (the download destination mount) is **excluded by default** to prevent download-then-reupload loops; checking it displays a confirmation prompt.
-- **Album Mode**: Choose **Root Library (No Album)**, **Single Album**, or **Match NAS Albums** (uses Synology Photos album mapping).
-- **Concurrency & Filters**: Defaults to **16 threads** (`1–16`), with toggles for **Include Videos**, **Live Photo** pairing (`.HEIC`/`.JPG` + `.MOV`), **Auto Upload**, and an **Upload Window** using server timezone (overnight ranges like `23:00–07:00` supported).
-- **Dynamic Queue Append**: Newly indexed NAS files found while an upload job is **running or paused** are deduplicated and dynamically appended to the active upload queue automatically.
+- **Just click "Start Upload"**: If indexes are out of date, they refresh automatically before uploading starts. You only need to click **Refresh Index** manually when the queue is empty, on first setup, or to preview changes without uploading.
+- **Folder Scope**: Pick which mounted folders to back up. `FromGoogle` (downloaded files) is **unchecked by default** to avoid re-uploading cloud photos.
+- **Album Mode**: Choose **Root Library**, **Single Album**, or **Match NAS Albums** (requires Synology Photos).
+- **Concurrency & Filters**: Defaults to **16 threads** (`1–16`), with toggles for **Include Videos**, **Live Photo** (unmatched members upload as single files), and an overnight **Upload Window** (e.g. `23:00–07:00`).
+- **Resume & Auto-Skip Bad Files**: Large uploads resume automatically after drops, pauses, or restarts, and step down concurrency on Google 409 conflicts. Empty or corrupted files rejected by Google move to **Library › Skipped** with a one-click **Restore** button; replacing a fixed file on your NAS re-queues it automatically.
+- **Auto Upload & Live Queue**: New photos discovered while uploading or paused are appended to the active queue automatically.
 
 #### 2. Downloading Originals from Google Photos (Download Tab)
-- **Filters & Layout**: Filter by **Date Range** (server timezone) and choose **Folder Layout** (`By Year/Month` `2026/01` or `Flat Directory`).
-- **Safety & Concurrency**: Defaults to **16 threads** (`1–16`), optional **Verify SHA1**, skips existing identical files (non-overwriting), and enforces a **Min Free Space** fuse (default **20 GB**; `0` disables).
-- **Mutual Exclusion & Auto-Download**: Upload and download never run simultaneously (**upload takes priority** when both are queued); **Auto Download** honors your **Download Window**, **Date Range**, and the **20 GB Min Free Space** guard automatically.
+- **Just click "Start Download"**: Stale indexes refresh automatically before downloading starts.
+- **Filters & Layout**: Filter by **Date Range** and save either **By Year/Month (`2026/01`)** or **Flat Directory**.
+- **Resume & Safety**: Interrupted downloads and expired links resume without overwriting existing files, and lock files stay out of your photo folders. Defaults to **16 threads** (`1–16`), auto-stops below **20 GB** free space (`0` disables), and never runs simultaneously with uploads (**upload takes priority**).
 
 #### 3. Live Speed Limits & NAS Drive Hibernation (Settings)
 - **Live Speed Limits**: Configure **Upload Speed Limit** and **Download Speed Limit** (`MB/s`, `0` = unlimited, max `500`) under **Settings › Network**. Changes apply **immediately to active transfers** without restarting.
@@ -214,6 +216,25 @@ All core transfer and reconciliation features run directly against your Docker `
    Google credentials live in `data/gotohp/gotohp.config` (`0600`, `enc:v1`); Synology password/OTP, SMTP secret and proxy auth are encrypted in SQLite. Both depend on `data/.secret.key` — always back up and migrate `data/.secret.key` together with the `data/` directory.
 4. **How do I perform a clean reset?**
    Use **Settings › Security › Factory Reset Container** in the web UI or `./scripts/init.sh --reset -y` on the host. Neither operation ever modifies or deletes photo files on your NAS disks.
+5. **Do I still need to click "Refresh Index" manually?**
+   Usually no — clicking **Start Upload / Start Download** refreshes stale indexes automatically. Only click it manually on first setup, when the queue is empty, or to preview changes without transferring.
+6. **What is in "Library › Skipped"?**
+   Empty or corrupted files that Google Photos rejects. They are skipped automatically so they do not block completion; you can click **Restore** anytime, or replace them with valid files on your NAS to re-upload automatically.
+7. **Why does the ring now show 100%?**
+   Coverage counts only valid uploadable files (excluding local duplicates, skipped, and ignored), so once all normal photos are backed up it shows **100%**.
+
+---
+
+## Release Notes
+
+### v0.9.1 (2026-12-23)
+- Added resume support for both uploads and downloads across drops and restarts.
+- Auto-skip empty/corrupted files rejected by Google into **Library › Skipped** with one-click restore.
+- Better handling of Google 409 upload conflicts and automatic upload of incomplete Live Photos.
+- Coverage percentage excludes duplicates, skipped, and ignored files so completed backups show **100%**.
+- Fixed several speed display, progress bar, restart alert, and translation issues.
+
+Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
